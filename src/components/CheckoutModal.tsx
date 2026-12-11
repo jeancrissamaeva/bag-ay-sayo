@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  Building2,
   CheckCircle2,
   Copy,
   Gift,
+  Lock,
   Mail,
-  MapPin,
+  QrCode,
   Store,
   Tag,
   Truck,
@@ -29,8 +31,12 @@ import {
 } from '../data/catalog';
 import {
   ALL_BRANCHES,
-  DELIVERY_ZONES,
-  detectDeliveryZoneFromAddress,
+  calculateBranchShippingFee,
+  formatRegionLabel,
+  getCitiesForProvince,
+  getProvincesForRegion,
+  PHILIPPINE_REGIONS,
+  PhilippineRegion,
 } from '../data/locations';
 import { BagItem } from './BagDrawer';
 
@@ -47,6 +53,77 @@ interface CheckoutModalProps {
 
 type CheckoutStep = 'auth-gate' | 'form' | 'confirmation';
 type AuthTab = 'create' | 'signin';
+type PaymentPopupKind = 'gcash' | 'bank' | null;
+
+const BANK_OR_CARD_CHANNELS = [
+  'BDO Unibank',
+  'BPI (Bank of the Philippine Islands)',
+  'Metrobank',
+  'UnionBank',
+  'Visa / Mastercard (Credit or Debit)',
+] as const;
+
+// Deterministic scannable-style QR matrix (21x21 modules with 3 finder patterns)
+const QR_GRID: number[][] = (() => {
+  const size = 21;
+  const grid = Array.from({ length: size }, () => Array(size).fill(0));
+  const stampFinder = (top: number, left: number) => {
+    for (let r = 0; r < 7; r++) {
+      for (let c = 0; c < 7; c++) {
+        const isBorder = r === 0 || r === 6 || c === 0 || c === 6;
+        const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+        grid[top + r][left + c] = isBorder || isInner ? 1 : 0;
+      }
+    }
+  };
+  stampFinder(0, 0);
+  stampFinder(0, size - 7);
+  stampFinder(size - 7, 0);
+
+  for (let i = 8; i < size - 8; i++) {
+    grid[6][i] = i % 2 === 0 ? 1 : 0;
+    grid[i][6] = i % 2 === 0 ? 1 : 0;
+  }
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const inTopLeft = r < 8 && c < 8;
+      const inTopRight = r < 8 && c >= size - 8;
+      const inBottomLeft = r >= size - 8 && c < 8;
+      if (inTopLeft || inTopRight || inBottomLeft || r === 6 || c === 6) {
+        continue;
+      }
+      grid[r][c] = (r * 7 + c * 11 + (r ^ c) * 3) % 5 < 2 ? 1 : 0;
+    }
+  }
+  return grid;
+})();
+
+function MerchantPaymentQrSvg() {
+  return (
+    <svg
+      viewBox="0 0 210 210"
+      className="h-44 w-44 shrink-0 border border-[#13294B]/15 bg-white p-3 shadow-sm"
+      role="img"
+      aria-label="GCash and Maya QR Code for Bag-ay Sa'yo"
+    >
+      {QR_GRID.map((row, r) =>
+        row.map((cell, c) =>
+          cell ? (
+            <rect
+              key={`${r}-${c}`}
+              x={c * 10}
+              y={r * 10}
+              width="9.4"
+              height="9.4"
+              fill="#13294B"
+            />
+          ) : null
+        )
+      )}
+    </svg>
+  );
+}
 
 export function CheckoutModal({
   open,
@@ -70,42 +147,81 @@ export function CheckoutModal({
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
-  // Checkout form inputs
+  // Checkout contact & fulfillment
   const [fullName, setFullName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
   const [email, setEmail] = useState('');
   const [fulfillment, setFulfillment] = useState<'delivery' | 'pickup'>('delivery');
-  const [pickupBranchId, setPickupBranchId] = useState(ALL_BRANCHES[0].id);
+  const [selectedBranchId, setSelectedBranchId] = useState(ALL_BRANCHES[0].id);
 
-  // Delivery & billing address
-  const [deliveryZoneId, setDeliveryZoneId] = useState(DELIVERY_ZONES[0].id);
-  const [zoneManuallySelected, setZoneManuallySelected] = useState(false);
-  const [deliveryAddress, setDeliveryAddress] = useState('');
+  // Cascading Delivery Address (Region -> Province -> City + Postal Code + Address Line)
+  const [customerRegion, setCustomerRegion] = useState<PhilippineRegion>('luzon');
+  const [customerProvince, setCustomerProvince] = useState(
+    getProvincesForRegion('luzon')[0].name
+  );
+  const [customerCity, setCustomerCity] = useState(
+    getProvincesForRegion('luzon')[0].cities[0]
+  );
   const [deliveryPostalCode, setDeliveryPostalCode] = useState('');
+  const [addressLine, setAddressLine] = useState('');
 
-  const [sameAsDelivery, setSameAsDelivery] = useState(true);
-  const [billingAddress, setBillingAddress] = useState('');
-  const [billingPostalCode, setBillingPostalCode] = useState('');
+  // Payment method + Popup & Completion Lock
   const [paymentMethod, setPaymentMethod] = useState('Cash on Delivery (COD)');
-  const [formError, setFormError] = useState('');
+  const [activePaymentPopup, setActivePaymentPopup] =
+    useState<PaymentPopupKind>(null);
+  const [paidState, setPaidState] = useState<{
+    method: string;
+    amount: number;
+  } | null>(null);
 
+  const [eWalletRef, setEWalletRef] = useState('');
+  const [bankChannel, setBankChannel] = useState<string>(
+    BANK_OR_CARD_CHANNELS[0]
+  );
+  const [accountHolderName, setAccountHolderName] = useState('');
+  const [accountOrCardNumber, setAccountOrCardNumber] = useState('');
+  const [expiryOrRef, setExpiryOrRef] = useState('');
+  const [bankPopupError, setBankPopupError] = useState('');
+
+  const [formError, setFormError] = useState('');
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(
     null
   );
   const [copiedTracking, setCopiedTracking] = useState(false);
 
+  const prefillFromUser = (user: UserAccount) => {
+    setFullName(user.name);
+    setContactNumber(user.phone);
+    setEmail(user.email);
+    const userReg = user.region ?? 'luzon';
+    const provList = getProvincesForRegion(userReg);
+    const matchedProv =
+      provList.find((p) => p.name === user.province)?.name ?? provList[0].name;
+    const cityList = getCitiesForProvince(userReg, matchedProv);
+    const matchedCity =
+      cityList.find((c) => c === user.city) ?? cityList[0] ?? '';
+
+    setCustomerRegion(userReg);
+    setCustomerProvince(matchedProv);
+    setCustomerCity(matchedCity);
+    if (user.postalCode) setDeliveryPostalCode(user.postalCode);
+    if (user.addressLine) setAddressLine(user.addressLine);
+  };
+
   useEffect(() => {
     if (!open) return;
     setFormError('');
     setAuthError('');
+    setBankPopupError('');
     setCompletedOrder(null);
     setCopiedTracking(false);
+    setActivePaymentPopup(null);
+    setPaidState(null);
+
     if (currentUser) {
       setCheckoutMode('account');
       setStep('form');
-      setFullName(currentUser.name);
-      setContactNumber(currentUser.phone);
-      setEmail(currentUser.email);
+      prefillFromUser(currentUser);
     } else {
       setStep('auth-gate');
       setCheckoutMode('guest');
@@ -116,11 +232,17 @@ export function CheckoutModal({
   useEffect(() => {
     if (!open) return;
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (activePaymentPopup) {
+          setActivePaymentPopup(null);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [open, onClose]);
+  }, [open, activePaymentPopup, onClose]);
 
   const subtotal = useMemo(
     () => items.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
@@ -143,24 +265,86 @@ export function CheckoutModal({
 
   const qualifiesForFreeCharm = subtotal >= FREE_CHARM_THRESHOLD;
 
-  const activeZone =
-    DELIVERY_ZONES.find((z) => z.id === deliveryZoneId) ?? DELIVERY_ZONES[0];
+  const activeBranch =
+    ALL_BRANCHES.find((b) => b.id === selectedBranchId) ?? ALL_BRANCHES[0];
 
-  const activePickupBranch =
-    ALL_BRANCHES.find((b) => b.id === pickupBranchId) ?? ALL_BRANCHES[0];
+  const availableProvinces = useMemo(
+    () => getProvincesForRegion(customerRegion),
+    [customerRegion]
+  );
+  const availableCities = useMemo(
+    () => getCitiesForProvince(customerRegion, customerProvince),
+    [customerRegion, customerProvince]
+  );
 
-  const handleDeliveryAddressChange = (val: string) => {
-    setDeliveryAddress(val);
-    if (!zoneManuallySelected) {
-      const detected = detectDeliveryZoneFromAddress(val);
-      if (detected) {
-        setDeliveryZoneId(detected.id);
-      }
+  const handleRegionChange = (nextReg: PhilippineRegion) => {
+    const nextProvs = getProvincesForRegion(nextReg);
+    setCustomerRegion(nextReg);
+    setCustomerProvince(nextProvs[0].name);
+    setCustomerCity(nextProvs[0].cities[0] ?? '');
+  };
+
+  const handleProvinceChange = (nextProv: string) => {
+    const nextCities = getCitiesForProvince(customerRegion, nextProv);
+    setCustomerProvince(nextProv);
+    setCustomerCity(nextCities[0] ?? '');
+  };
+
+  const shippingQuote = useMemo(
+    () =>
+      calculateBranchShippingFee({
+        branchId: selectedBranchId,
+        customerRegion,
+        customerCity,
+      }),
+    [selectedBranchId, customerRegion, customerCity]
+  );
+
+  const deliveryFee = fulfillment === 'pickup' ? 0 : shippingQuote.fee;
+  const grandTotal = subtotal - discountAmount + deliveryFee;
+
+  const isPaymentCompleted =
+    paymentMethod === 'Cash on Delivery (COD)' ||
+    (paidState !== null &&
+      paidState.method === paymentMethod &&
+      paidState.amount === grandTotal);
+
+  const handleSelectPaymentMethod = (method: string) => {
+    setPaymentMethod(method);
+    setFormError('');
+    setBankPopupError('');
+    if (method === 'GCash / Maya') {
+      setActivePaymentPopup('gcash');
+    } else if (method === 'Card / Bank Transfer') {
+      setActivePaymentPopup('bank');
+    } else {
+      setActivePaymentPopup(null);
     }
   };
 
-  const deliveryFee = fulfillment === 'pickup' ? 0 : activeZone.fee;
-  const grandTotal = subtotal - discountAmount + deliveryFee;
+  const handleConfirmQrPayment = () => {
+    setPaidState({ method: 'GCash / Maya', amount: grandTotal });
+    setActivePaymentPopup(null);
+    setFormError('');
+  };
+
+  const handleConfirmBankPayment = (e: React.FormEvent) => {
+    e.preventDefault();
+    setBankPopupError('');
+    if (
+      !accountHolderName.trim() ||
+      !accountOrCardNumber.trim() ||
+      !expiryOrRef.trim()
+    ) {
+      setBankPopupError(
+        'Please complete Account / Cardholder Name, Account / Card Number, and Expiry / Transfer Reference.'
+      );
+      return;
+    }
+    setPaidState({ method: 'Card / Bank Transfer', amount: grandTotal });
+    setActivePaymentPopup(null);
+    setFormError('');
+  };
 
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -188,9 +372,7 @@ export function CheckoutModal({
       saveAccount(newUser);
       onUserChange(newUser);
       setCheckoutMode('account');
-      setFullName(newUser.name);
-      setContactNumber(newUser.phone);
-      setEmail(newUser.email);
+      prefillFromUser(newUser);
       setStep('form');
     } else {
       const result = signInAccount(authEmail, authPassword);
@@ -200,9 +382,7 @@ export function CheckoutModal({
       }
       onUserChange(result.user);
       setCheckoutMode('account');
-      setFullName(result.user.name);
-      setContactNumber(result.user.phone);
-      setEmail(result.user.email);
+      prefillFromUser(result.user);
       setStep('form');
     }
   };
@@ -225,64 +405,87 @@ export function CheckoutModal({
 
     if (
       fulfillment === 'delivery' &&
-      (!deliveryAddress.trim() || !deliveryPostalCode.trim())
+      (!customerProvince ||
+        !customerCity ||
+        !deliveryPostalCode.trim() ||
+        !addressLine.trim())
     ) {
       setFormError(
-        'Please enter your complete delivery street address and postal code so your delivery fee is finalized.'
+        'Please complete your delivery Region, Province, City, Postal Code, and Address Line.'
       );
       return;
     }
 
-    const requiresSeparateBilling = fulfillment === 'pickup' || !sameAsDelivery;
-    if (
-      requiresSeparateBilling &&
-      (!billingAddress.trim() || !billingPostalCode.trim())
-    ) {
-      setFormError('Please enter your complete billing address and postal code.');
+    if (!isPaymentCompleted) {
+      if (paymentMethod === 'GCash / Maya') {
+        setFormError('Please complete your QR payment before placing your order.');
+        setActivePaymentPopup('gcash');
+      } else {
+        setFormError(
+          'Please complete your Card / Bank Transfer details before placing your order.'
+        );
+        setActivePaymentPopup('bank');
+      }
       return;
     }
 
     const randomDigits = Math.floor(1000 + Math.random() * 9000);
     const trackingDigits = Math.floor(100000 + Math.random() * 900000);
 
+    const branchDisplay = `${activeBranch.cityLabel} (${formatRegionLabel(
+      activeBranch.region
+    )}) — ${activeBranch.branchName}`;
+
     const resolvedDeliveryAddr =
       fulfillment === 'pickup'
-        ? `Boutique Pickup — ${activePickupBranch.cityLabel}: ${activePickupBranch.branchName} (${activePickupBranch.address})`
-        : deliveryAddress.trim();
-    const resolvedDeliveryPostal =
+        ? `Boutique Pickup — ${activeBranch.address}`
+        : addressLine.trim();
+    const resolvedPostal =
       fulfillment === 'pickup'
-        ? activePickupBranch.postalCode
+        ? activeBranch.postalCode
         : deliveryPostalCode.trim();
+    const resolvedCity =
+      fulfillment === 'pickup' ? activeBranch.cityLabel : customerCity;
+    const resolvedProvince =
+      fulfillment === 'pickup' ? activeBranch.cityLabel : customerProvince;
+    const resolvedRegion =
+      fulfillment === 'pickup' ? activeBranch.region : customerRegion;
 
-    const resolvedBillingAddr = requiresSeparateBilling
-      ? billingAddress.trim()
-      : deliveryAddress.trim();
-    const resolvedBillingPostal = requiresSeparateBilling
-      ? billingPostalCode.trim()
-      : deliveryPostalCode.trim();
+    const resolvedPaymentRef =
+      paymentMethod === 'GCash / Maya'
+        ? eWalletRef.trim()
+          ? `Paid via QR · Ref: ${eWalletRef.trim()}`
+          : 'Paid via QR'
+        : paymentMethod === 'Card / Bank Transfer'
+          ? `${bankChannel} · ${accountHolderName.trim()} (${accountOrCardNumber
+              .trim()
+              .slice(-4)
+              .padStart(4, '*')})`
+          : undefined;
 
     const order: CompletedOrder = {
       orderNumber: `BGY-2026-${randomDigits}`,
       trackingCode: `TRK-PH-${trackingDigits}`,
       createdAt: new Date().toISOString(),
+      status: 'ongoing',
       checkoutMode,
       customerName: fullName.trim(),
       contactNumber: contactNumber.trim(),
       email: email.trim(),
       fulfillment,
-      pickupBoutique:
-        fulfillment === 'pickup'
-          ? `${activePickupBranch.cityLabel} (${activePickupBranch.branchName})`
-          : undefined,
+      selectedBranchLabel: branchDisplay,
+      pickupBoutique: fulfillment === 'pickup' ? branchDisplay : undefined,
+      region: resolvedRegion,
+      province: resolvedProvince,
+      city: resolvedCity,
       deliveryAddress: resolvedDeliveryAddr,
-      deliveryPostalCode: resolvedDeliveryPostal,
+      deliveryPostalCode: resolvedPostal,
       deliveryZoneLabel:
         fulfillment === 'pickup'
-          ? `${activePickupBranch.cityLabel} Boutique Pickup`
-          : activeZone.label,
-      billingAddress: resolvedBillingAddr,
-      billingPostalCode: resolvedBillingPostal,
+          ? `${activeBranch.cityLabel} Boutique Pickup`
+          : shippingQuote.routeLabel,
       paymentMethod,
+      paymentReference: resolvedPaymentRef,
       items: items.map((i) => ({
         name: i.product.name,
         quantity: i.quantity,
@@ -343,7 +546,7 @@ export function CheckoutModal({
                 </p>
                 <h2 className="font-serif text-2xl font-normal text-[#13294B] sm:text-3xl">
                   {step === 'auth-gate' && 'Account or Guest Checkout'}
-                  {step === 'form' && 'Delivery, Billing & Payment'}
+                  {step === 'form' && 'Delivery & Payment'}
                   {step === 'confirmation' && 'Order Confirmed'}
                 </h2>
               </div>
@@ -417,7 +620,7 @@ export function CheckoutModal({
                         Create an account first with a minimum spend of ₱2,000 to
                         unlock 30% off.{' '}
                         {meetsMinSpend
-                          ? `Your ₱${subtotal.toLocaleString('en-PH')} bag qualifies to save ₱${potentialDiscount.toLocaleString('en-PH')}!`
+                          ? `Your ₱${subtotal.toLocaleString('en-PH')} cart qualifies to save ₱${potentialDiscount.toLocaleString('en-PH')}!`
                           : `Add ₱${remainingForMinSpend.toLocaleString('en-PH')} more to reach ₱2,000.`}
                       </p>
                     </div>
@@ -532,7 +735,10 @@ export function CheckoutModal({
                       <ul className="mt-4 space-y-2 text-[13px] text-[#13294B]/75">
                         <li>· Quick checkout without creating an account</li>
                         <li>· 1 free bag charm included on ₱1,000+ orders</li>
-                        <li>· Shipping fee computed directly from your address</li>
+                        <li>
+                          · Shipping fee computed from your branch &amp; delivery
+                          address
+                        </li>
                         <li>· Order tracking sent straight to your email</li>
                         <li className="pt-1 text-[#C98B5B]">
                           · Note: 30% off first purchase (min. spend ₱2,000)
@@ -554,13 +760,13 @@ export function CheckoutModal({
                 </div>
               )}
 
-              {/* STEP 2: COMPLETE CHECKOUT FORM + REAL-TIME DELIVERY FEE */}
+              {/* STEP 2: CHECKOUT FORM (NO BILLING ADDRESS) */}
               {step === 'form' && (
                 <form
                   onSubmit={handlePlaceOrder}
                   className="grid grid-cols-1 gap-8 lg:grid-cols-12"
                 >
-                  {/* Left Column: Customer, Delivery & Billing Address */}
+                  {/* Left Column: Contact Details, Delivery Address & Payment */}
                   <div className="space-y-7 lg:col-span-7">
                     {/* Active Checkout Mode Banner */}
                     <div className="flex flex-wrap items-center justify-between gap-2 border border-[#13294B]/12 bg-[#F3E4D0]/60 px-4 py-3 text-[13px]">
@@ -602,7 +808,7 @@ export function CheckoutModal({
                       )}
                     </div>
 
-                    {/* 1. Customer Name, Contact Number & Email */}
+                    {/* 01. Contact Details */}
                     <div>
                       <h3 className="font-serif text-2xl font-normal text-[#13294B]">
                         01. Contact Details
@@ -662,10 +868,10 @@ export function CheckoutModal({
                       </div>
                     </div>
 
-                    {/* 2. Delivery Method & Address-Computed Delivery Fee */}
+                    {/* 02. Delivery Address */}
                     <div className="border-t border-[#13294B]/10 pt-6">
                       <h3 className="font-serif text-2xl font-normal text-[#13294B]">
-                        02. Delivery Address &amp; Computed Fee
+                        02. Delivery Address
                       </h3>
 
                       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -684,7 +890,7 @@ export function CheckoutModal({
                               Doorstep Delivery
                             </p>
                             <p className="text-[11px] opacity-75">
-                              Manila ₱50 · Cebu/Davao ₱150 · CDO ₱200
+                              Fee based on branch &amp; your address
                             </p>
                           </div>
                         </button>
@@ -710,28 +916,110 @@ export function CheckoutModal({
                         </button>
                       </div>
 
-                      {fulfillment === 'delivery' ? (
+                      {/* Branch Selection */}
+                      <div className="mt-4">
+                        <label
+                          htmlFor="chk-branch"
+                          className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
+                        >
+                          {fulfillment === 'delivery'
+                            ? 'Select Branch (Dispatch Origin) *'
+                            : 'Select Branch for Free Pickup *'}
+                        </label>
+                        <select
+                          id="chk-branch"
+                          value={selectedBranchId}
+                          onChange={(e) => setSelectedBranchId(e.target.value)}
+                          className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
+                        >
+                          {ALL_BRANCHES.map((branch) => (
+                            <option key={branch.id} value={branch.id}>
+                              {branch.cityLabel} ({formatRegionLabel(branch.region)}) —{' '}
+                              {branch.branchName}
+                            </option>
+                          ))}
+                        </select>
+                        {fulfillment === 'pickup' && (
+                          <p className="mt-2 text-[12.5px] text-[#13294B]/70">
+                            {activeBranch.address}, {activeBranch.postalCode} ·{' '}
+                            {activeBranch.hours}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Full Cascading Delivery Address Form */}
+                      {fulfillment === 'delivery' && (
                         <div className="mt-4 space-y-4">
-                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                            <div className="sm:col-span-2">
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div>
                               <label
-                                htmlFor="chk-del-address"
+                                htmlFor="chk-region"
                                 className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
                               >
-                                Street, Barangay &amp; City *
+                                Region *
                               </label>
-                              <input
-                                id="chk-del-address"
-                                type="text"
-                                required
-                                value={deliveryAddress}
+                              <select
+                                id="chk-region"
+                                value={customerRegion}
                                 onChange={(e) =>
-                                  handleDeliveryAddressChange(e.target.value)
+                                  handleRegionChange(
+                                    e.target.value as PhilippineRegion
+                                  )
                                 }
-                                placeholder="e.g. Seaside Blvd, Pasay or Limketkai, Cagayan de Oro"
                                 className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
-                              />
+                              >
+                                {PHILIPPINE_REGIONS.map((reg) => (
+                                  <option key={reg.id} value={reg.id}>
+                                    {reg.label}
+                                  </option>
+                                ))}
+                              </select>
                             </div>
+
+                            <div>
+                              <label
+                                htmlFor="chk-province"
+                                className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
+                              >
+                                Province *
+                              </label>
+                              <select
+                                id="chk-province"
+                                value={customerProvince}
+                                onChange={(e) =>
+                                  handleProvinceChange(e.target.value)
+                                }
+                                className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
+                              >
+                                {availableProvinces.map((prov) => (
+                                  <option key={prov.name} value={prov.name}>
+                                    {prov.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="chk-city"
+                                className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
+                              >
+                                City / Municipality *
+                              </label>
+                              <select
+                                id="chk-city"
+                                value={customerCity}
+                                onChange={(e) => setCustomerCity(e.target.value)}
+                                className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
+                              >
+                                {availableCities.map((city) => (
+                                  <option key={city} value={city}>
+                                    {city}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
                             <div>
                               <label
                                 htmlFor="chk-del-postal"
@@ -747,7 +1035,7 @@ export function CheckoutModal({
                                 onChange={(e) =>
                                   setDeliveryPostalCode(e.target.value)
                                 }
-                                placeholder="1300"
+                                placeholder="9000"
                                 className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] tabular-nums text-[#13294B] focus:border-[#13294B] focus:outline-none"
                               />
                             </div>
@@ -755,141 +1043,29 @@ export function CheckoutModal({
 
                           <div>
                             <label
-                              htmlFor="chk-zone"
+                              htmlFor="chk-del-address"
                               className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
                             >
-                              City / Region Shipping Rate
-                            </label>
-                            <select
-                              id="chk-zone"
-                              value={deliveryZoneId}
-                              onChange={(e) => {
-                                setDeliveryZoneId(e.target.value);
-                                setZoneManuallySelected(true);
-                              }}
-                              className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
-                            >
-                              {DELIVERY_ZONES.map((zone) => (
-                                <option key={zone.id} value={zone.id}>
-                                  {zone.label} — ₱{zone.fee} ({zone.eta})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          {/* Computed Delivery Fee Display */}
-                          <div className="flex items-center justify-between border border-[#13294B]/15 bg-[#F3E4D0]/70 px-4 py-3 text-[13px]">
-                            <div className="flex items-center gap-2 text-[#13294B]">
-                              <MapPin
-                                className="h-4 w-4 text-[#C98B5B]"
-                                strokeWidth={1.6}
-                              />
-                              <span>
-                                Computed for{' '}
-                                <strong className="font-semibold">
-                                  {activeZone.label}
-                                </strong>{' '}
-                                · {activeZone.eta}
-                              </span>
-                            </div>
-                            <span className="font-semibold tabular-nums text-[#13294B]">
-                              ₱{activeZone.fee}
-                            </span>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="mt-4 space-y-3">
-                          <label
-                            htmlFor="chk-pickup-loc"
-                            className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
-                          >
-                            Select Physical Branch for Free Pickup
-                          </label>
-                          <select
-                            id="chk-pickup-loc"
-                            value={pickupBranchId}
-                            onChange={(e) => setPickupBranchId(e.target.value)}
-                            className="w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
-                          >
-                            {ALL_BRANCHES.map((branch) => (
-                              <option key={branch.id} value={branch.id}>
-                                {branch.cityLabel} — {branch.branchName}
-                              </option>
-                            ))}
-                          </select>
-                          <p className="text-[12.5px] text-[#13294B]/70">
-                            {activePickupBranch.address},{' '}
-                            {activePickupBranch.postalCode} ·{' '}
-                            {activePickupBranch.hours}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 3. Billing Address */}
-                    <div className="border-t border-[#13294B]/10 pt-6">
-                      <h3 className="font-serif text-2xl font-normal text-[#13294B]">
-                        03. Billing Address
-                      </h3>
-
-                      {fulfillment === 'delivery' && (
-                        <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-[13.5px] text-[#13294B]">
-                          <input
-                            type="checkbox"
-                            checked={sameAsDelivery}
-                            onChange={(e) => setSameAsDelivery(e.target.checked)}
-                            className="h-4 w-4 accent-[#13294B]"
-                          />
-                          <span>Billing address is the same as delivery address</span>
-                        </label>
-                      )}
-
-                      {(fulfillment === 'pickup' || !sameAsDelivery) && (
-                        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                          <div className="sm:col-span-2">
-                            <label
-                              htmlFor="chk-bill-address"
-                              className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
-                            >
-                              Billing Street, Barangay &amp; City *
+                              Address Line (House / Unit No., Street, Barangay) *
                             </label>
                             <input
-                              id="chk-bill-address"
+                              id="chk-del-address"
                               type="text"
                               required
-                              value={billingAddress}
-                              onChange={(e) => setBillingAddress(e.target.value)}
-                              placeholder="Billing street, barangay, city"
+                              value={addressLine}
+                              onChange={(e) => setAddressLine(e.target.value)}
+                              placeholder="e.g. Unit 4B, Velez St., Barangay 29"
                               className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label
-                              htmlFor="chk-bill-postal"
-                              className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
-                            >
-                              Billing Postal *
-                            </label>
-                            <input
-                              id="chk-bill-postal"
-                              type="text"
-                              required
-                              value={billingPostalCode}
-                              onChange={(e) =>
-                                setBillingPostalCode(e.target.value)
-                              }
-                              placeholder="1300"
-                              className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] tabular-nums text-[#13294B] focus:border-[#13294B] focus:outline-none"
                             />
                           </div>
                         </div>
                       )}
                     </div>
 
-                    {/* 4. Payment Method */}
+                    {/* 03. Payment Method */}
                     <div className="border-t border-[#13294B]/10 pt-6">
                       <h3 className="font-serif text-2xl font-normal text-[#13294B]">
-                        04. Payment Method
+                        03. Payment Method
                       </h3>
                       <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         {[
@@ -900,7 +1076,7 @@ export function CheckoutModal({
                           <button
                             key={method}
                             type="button"
-                            onClick={() => setPaymentMethod(method)}
+                            onClick={() => handleSelectPaymentMethod(method)}
                             className={`border px-3.5 py-2.5 text-[12px] font-medium transition-colors ${
                               paymentMethod === method
                                 ? 'border-[#13294B] bg-[#13294B] text-[#F9EEE0]'
@@ -911,10 +1087,79 @@ export function CheckoutModal({
                           </button>
                         ))}
                       </div>
+
+                      {/* Payment Status Summary & Reopen Popup Control */}
+                      {paymentMethod === 'GCash / Maya' && (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-[#13294B]/15 bg-[#F3E4D0]/55 px-4 py-3 text-[13px]">
+                          {isPaymentCompleted ? (
+                            <div className="flex items-center gap-2 font-medium text-[#13294B]">
+                              <CheckCircle2 className="h-4 w-4 text-[#C98B5B]" />
+                              <span>
+                                GCash / Maya QR payment completed (₱
+                                {grandTotal.toLocaleString('en-PH')})
+                                {eWalletRef.trim() ? ` · Ref: ${eWalletRef.trim()}` : ''}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 text-[#8B261D]">
+                              <Lock className="h-4 w-4 shrink-0" />
+                              <span>
+                                QR payment required before placing this order.
+                              </span>
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setActivePaymentPopup('gcash')}
+                            className="inline-flex items-center gap-1.5 border border-[#13294B] px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[#13294B] transition-colors hover:bg-[#13294B] hover:text-[#F9EEE0]"
+                          >
+                            <QrCode className="h-3.5 w-3.5" />
+                            <span>
+                              {isPaymentCompleted
+                                ? 'View QR Receipt'
+                                : 'Open QR Payment'}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+
+                      {paymentMethod === 'Card / Bank Transfer' && (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-[#13294B]/15 bg-[#F3E4D0]/55 px-4 py-3 text-[13px]">
+                          {isPaymentCompleted ? (
+                            <div className="flex items-center gap-2 font-medium text-[#13294B]">
+                              <CheckCircle2 className="h-4 w-4 text-[#C98B5B]" />
+                              <span>
+                                {bankChannel} payment completed (₱
+                                {grandTotal.toLocaleString('en-PH')})
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 text-[#8B261D]">
+                              <Lock className="h-4 w-4 shrink-0" />
+                              <span>
+                                Enter Card / Bank details in the popup to complete
+                                payment.
+                              </span>
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setActivePaymentPopup('bank')}
+                            className="inline-flex items-center gap-1.5 border border-[#13294B] px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.1em] text-[#13294B] transition-colors hover:bg-[#13294B] hover:text-[#F9EEE0]"
+                          >
+                            <Building2 className="h-3.5 w-3.5" />
+                            <span>
+                              {isPaymentCompleted
+                                ? 'Edit Bank Details'
+                                : 'Enter Bank Details'}
+                            </span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Right Column: Order Summary, 30% Discount & Free Bag Charm */}
+                  {/* Right Column: Order Summary */}
                   <div className="flex flex-col justify-between border border-[#13294B]/15 bg-[#F3E4D0]/55 p-6 lg:col-span-5">
                     <div>
                       <h3 className="border-b border-[#13294B]/12 pb-3 font-serif text-2xl font-normal text-[#13294B]">
@@ -1059,13 +1304,13 @@ export function CheckoutModal({
                             <dd className="font-medium tabular-nums">₱0</dd>
                           </div>
                         )}
-                        <div className="flex justify-between">
+                        <div className="flex justify-between gap-2">
                           <dt className="text-[#13294B]/75">
                             {fulfillment === 'pickup'
-                              ? `Boutique Pickup (${activePickupBranch.cityLabel})`
-                              : `Shipping (${activeZone.label})`}
+                              ? `Boutique Pickup (${activeBranch.cityLabel})`
+                              : `Shipping (${shippingQuote.routeLabel} · ${shippingQuote.eta})`}
                           </dt>
-                          <dd className="font-medium tabular-nums text-[#13294B]">
+                          <dd className="shrink-0 font-medium tabular-nums text-[#13294B]">
                             ₱{deliveryFee.toLocaleString('en-PH')}
                           </dd>
                         </div>
@@ -1079,6 +1324,12 @@ export function CheckoutModal({
                     </div>
 
                     <div className="mt-6">
+                      {!isPaymentCompleted && (
+                        <p className="mb-3 text-[12px] font-medium text-[#8B261D]">
+                          Complete your {paymentMethod} payment in the popup window
+                          before placing your order.
+                        </p>
+                      )}
                       {formError && (
                         <p className="mb-3 text-[12.5px] font-medium text-[#8B261D]">
                           {formError}
@@ -1086,16 +1337,17 @@ export function CheckoutModal({
                       )}
                       <button
                         type="submit"
-                        className="w-full rounded-full bg-[#13294B] px-6 py-3.5 text-[12px] font-medium uppercase tracking-[0.14em] text-[#F9EEE0] transition-colors hover:bg-[#1e3c6d]"
+                        disabled={!isPaymentCompleted}
+                        className="w-full rounded-full bg-[#13294B] px-6 py-3.5 text-[12px] font-medium uppercase tracking-[0.14em] text-[#F9EEE0] transition-colors hover:bg-[#1e3c6d] disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        Complete Order — ₱{grandTotal.toLocaleString('en-PH')}
+                        Place Order — ₱{grandTotal.toLocaleString('en-PH')}
                       </button>
                     </div>
                   </div>
                 </form>
               )}
 
-              {/* STEP 3: ORDER COMPLETED + EMAIL TRACKING RECEIPT */}
+              {/* STEP 3: ORDER COMPLETED + TRACKING RECEIPT */}
               {step === 'confirmation' && completedOrder && (
                 <div className="mx-auto max-w-2xl space-y-6">
                   <div className="flex items-start gap-4 border border-[#13294B]/15 bg-[#F3E4D0]/65 p-6">
@@ -1135,9 +1387,10 @@ export function CheckoutModal({
                         </div>
                       ) : (
                         <p className="mt-2 text-[14px] text-[#13294B]/80">
-                          Your order is saved to your Bag-ay Sa'yo account, and
-                          tracking details ({completedOrder.trackingCode}) have also
-                          been sent to <strong>{completedOrder.email}</strong>.
+                          Your order is now in Ongoing Orders under your Bag-ay
+                          Sa'yo account, and tracking details (
+                          {completedOrder.trackingCode}) have also been sent to{' '}
+                          <strong>{completedOrder.email}</strong>.
                         </p>
                       )}
                     </div>
@@ -1185,11 +1438,11 @@ export function CheckoutModal({
                     </div>
                   </div>
 
-                  {/* Complete Receipt Details */}
+                  {/* Delivery & Payment Receipt Details */}
                   <div className="grid grid-cols-1 gap-5 border border-[#13294B]/15 p-5 text-[13px] sm:grid-cols-2">
                     <div>
                       <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#C98B5B]">
-                        Delivery &amp; Contact
+                        Delivery Address &amp; Contact
                       </p>
                       <p className="mt-1 font-medium text-[#13294B]">
                         {completedOrder.customerName}
@@ -1197,22 +1450,33 @@ export function CheckoutModal({
                       <p className="tabular-nums text-[#13294B]/75">
                         {completedOrder.contactNumber}
                       </p>
-                      <p className="mt-1 text-[#13294B]/75">
-                        {completedOrder.deliveryAddress},{' '}
+                      <p className="mt-1 text-[#13294B]/80">
+                        {completedOrder.deliveryAddress}
+                        {completedOrder.city ? `, ${completedOrder.city}` : ''}
+                        {completedOrder.province
+                          ? `, ${completedOrder.province}`
+                          : ''}
+                        {completedOrder.region
+                          ? `, ${formatRegionLabel(completedOrder.region)}`
+                          : ''}{' '}
                         {completedOrder.deliveryPostalCode}
                       </p>
                     </div>
                     <div>
                       <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#C98B5B]">
-                        Billing Address &amp; Payment
+                        Branch &amp; Payment
                       </p>
                       <p className="mt-1 text-[#13294B]/80">
-                        {completedOrder.billingAddress},{' '}
-                        {completedOrder.billingPostalCode}
+                        {completedOrder.selectedBranchLabel}
                       </p>
                       <p className="mt-2 font-medium text-[#13294B]">
                         {completedOrder.paymentMethod}
                       </p>
+                      {completedOrder.paymentReference && (
+                        <p className="mt-0.5 text-[12px] text-[#13294B]/70">
+                          {completedOrder.paymentReference}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -1267,6 +1531,231 @@ export function CheckoutModal({
               )}
             </div>
           </motion.div>
+
+          {/* DEDICATED PAYMENT POPUP MODAL (GCASH/MAYA QR OR CARD/BANK TRANSFER FORM) */}
+          <AnimatePresence>
+            {activePaymentPopup && (
+              <motion.div
+                role="dialog"
+                aria-modal="true"
+                aria-label={
+                  activePaymentPopup === 'gcash'
+                    ? 'GCash / Maya QR Payment'
+                    : 'Card / Bank Transfer Payment Form'
+                }
+                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="fixed inset-0 z-[60] flex items-center justify-center bg-[#13294B]/60 p-4 backdrop-blur-[2px]"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setActivePaymentPopup(null);
+                }}
+              >
+                <motion.div
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 0, scale: 0.96, y: 10 }
+                  }
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.97, y: 6 }
+                  }
+                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative w-full max-w-md border border-[#13294B]/20 bg-[#F9EEE0] p-6 shadow-2xl sm:p-7"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActivePaymentPopup(null)}
+                    aria-label="Close payment window"
+                    className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center text-[#13294B] transition-colors hover:bg-[#13294B] hover:text-[#F9EEE0]"
+                  >
+                    <X className="h-5 w-5" strokeWidth={1.5} />
+                  </button>
+
+                  {activePaymentPopup === 'gcash' ? (
+                    <div>
+                      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#C98B5B]">
+                        E-Wallet QR Payment
+                      </p>
+                      <h3 className="mt-1 font-serif text-2xl font-normal text-[#13294B]">
+                        Scan to Pay via GCash / Maya
+                      </h3>
+
+                      <div className="mt-5 flex flex-col items-center border border-[#13294B]/12 bg-[#F3E4D0]/60 p-5 text-center">
+                        <MerchantPaymentQrSvg />
+                        <p className="mt-3 text-[13px] font-semibold text-[#13294B]">
+                          Bag-ay Sa'yo Leather &amp; Woven Goods
+                        </p>
+                        <p className="text-[12px] text-[#13294B]/70">
+                          GCash / Maya Account: 0917-555-8820
+                        </p>
+                        <p className="mt-2 font-serif text-2xl font-normal tabular-nums text-[#13294B]">
+                          ₱{grandTotal.toLocaleString('en-PH')}
+                        </p>
+                      </div>
+
+                      <div className="mt-4">
+                        <label
+                          htmlFor="popup-ewallet-ref"
+                          className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
+                        >
+                          GCash / Maya Reference No. (Optional)
+                        </label>
+                        <input
+                          id="popup-ewallet-ref"
+                          type="text"
+                          value={eWalletRef}
+                          onChange={(e) => setEWalletRef(e.target.value)}
+                          placeholder="e.g. 9012 4481 3029"
+                          className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] tabular-nums text-[#13294B] focus:border-[#13294B] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="mt-5 flex flex-col gap-2.5">
+                        <button
+                          type="button"
+                          onClick={handleConfirmQrPayment}
+                          className="w-full rounded-full bg-[#13294B] px-6 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-[#F9EEE0] transition-colors hover:bg-[#1e3c6d]"
+                        >
+                          Confirm QR Payment — ₱{grandTotal.toLocaleString('en-PH')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActivePaymentPopup(null)}
+                          className="w-full rounded-full border border-[#13294B]/25 px-6 py-2.5 text-[11px] font-medium uppercase tracking-[0.14em] text-[#13294B] transition-colors hover:border-[#13294B]"
+                        >
+                          Close
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleConfirmBankPayment}>
+                      <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#C98B5B]">
+                        Card or Bank Transfer
+                      </p>
+                      <h3 className="mt-1 font-serif text-2xl font-normal text-[#13294B]">
+                        Enter Bank or Card Details
+                      </h3>
+                      <p className="mt-1 text-[13px] text-[#13294B]/70">
+                        Amount Due:{' '}
+                        <strong className="tabular-nums text-[#13294B]">
+                          ₱{grandTotal.toLocaleString('en-PH')}
+                        </strong>
+                      </p>
+
+                      <div className="mt-4 space-y-3.5">
+                        <div>
+                          <label
+                            htmlFor="popup-bank-channel"
+                            className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
+                          >
+                            Bank / Card Channel *
+                          </label>
+                          <select
+                            id="popup-bank-channel"
+                            value={bankChannel}
+                            onChange={(e) => setBankChannel(e.target.value)}
+                            className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
+                          >
+                            {BANK_OR_CARD_CHANNELS.map((ch) => (
+                              <option key={ch} value={ch}>
+                                {ch}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="popup-holder"
+                            className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
+                          >
+                            Account / Cardholder Name *
+                          </label>
+                          <input
+                            id="popup-holder"
+                            type="text"
+                            required
+                            value={accountHolderName}
+                            onChange={(e) => setAccountHolderName(e.target.value)}
+                            placeholder="Maria Clara Santos"
+                            className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] text-[#13294B] focus:border-[#13294B] focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="popup-acct-num"
+                            className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
+                          >
+                            Bank Account / Card Number *
+                          </label>
+                          <input
+                            id="popup-acct-num"
+                            type="text"
+                            required
+                            value={accountOrCardNumber}
+                            onChange={(e) =>
+                              setAccountOrCardNumber(e.target.value)
+                            }
+                            placeholder="•••• •••• •••• 4281"
+                            className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] tabular-nums text-[#13294B] focus:border-[#13294B] focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="popup-bank-ref"
+                            className="block text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/70"
+                          >
+                            Expiry (MM/YY) or Transfer Reference *
+                          </label>
+                          <input
+                            id="popup-bank-ref"
+                            type="text"
+                            required
+                            value={expiryOrRef}
+                            onChange={(e) => setExpiryOrRef(e.target.value)}
+                            placeholder="08/28 or INSTAPAY-9421"
+                            className="mt-1.5 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-3.5 py-2.5 text-[13.5px] tabular-nums text-[#13294B] focus:border-[#13294B] focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      {bankPopupError && (
+                        <p className="mt-3 text-[12.5px] font-medium text-[#8B261D]">
+                          {bankPopupError}
+                        </p>
+                      )}
+
+                      <div className="mt-5 flex flex-col gap-2.5">
+                        <button
+                          type="submit"
+                          className="w-full rounded-full bg-[#13294B] px-6 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-[#F9EEE0] transition-colors hover:bg-[#1e3c6d]"
+                        >
+                          Complete Bank / Card Payment — ₱
+                          {grandTotal.toLocaleString('en-PH')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActivePaymentPopup(null)}
+                          className="w-full rounded-full border border-[#13294B]/25 px-6 py-2.5 text-[11px] font-medium uppercase tracking-[0.14em] text-[#13294B] transition-colors hover:border-[#13294B]"
+                        >
+                          Close
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </motion.div>
       )}
     </AnimatePresence>

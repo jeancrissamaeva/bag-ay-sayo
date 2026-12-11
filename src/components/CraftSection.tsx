@@ -442,7 +442,10 @@ export function CraftSection({ onAddCustomTag }: CraftSectionProps) {
           </div>
 
           {/* Right: Interactive Custom Name Tag Studio (₱200) */}
-          <div className="flex flex-col justify-between border border-[#13294B]/15 bg-[#F9EEE0] p-6 sm:p-7 lg:col-span-6">
+          <div
+            id="custom-tag-studio"
+            className="flex flex-col justify-between border border-[#13294B]/15 bg-[#F9EEE0] p-6 sm:p-7 lg:col-span-6"
+          >
             <div>
               <div className="flex items-baseline justify-between gap-2">
                 <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#C98B5B]">
@@ -719,7 +722,7 @@ export function CraftSection({ onAddCustomTag }: CraftSectionProps) {
                 }
                 className="w-full rounded-full bg-[#13294B] px-6 py-3 text-[11px] font-medium uppercase tracking-[0.14em] text-[#F9EEE0] transition-colors hover:bg-[#1e3c6d]"
               >
-                Add Custom Tag to Bag — ₱200
+                Add Custom Tag to Cart — ₱200
               </button>
             </div>
           </div>

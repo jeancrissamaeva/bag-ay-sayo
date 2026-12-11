@@ -7,7 +7,6 @@ import {
   DISCOUNT_RATE,
   DISCOUNT_THRESHOLD,
   FREE_CHARM_THRESHOLD,
-  PRODUCTS,
 } from '../data/catalog';
 import { isFirstPurchaseForEmail } from '../data/account';
 
@@ -28,7 +27,6 @@ interface BagDrawerProps {
   onClose: () => void;
   onUpdateQty: (key: string, delta: number) => void;
   onRemoveItem: (key: string) => void;
-  onQuickAddProduct: (product: BagProduct) => void;
   onProceedToCheckout: () => void;
 }
 
@@ -41,7 +39,6 @@ export function BagDrawer({
   onClose,
   onUpdateQty,
   onRemoveItem,
-  onQuickAddProduct,
   onProceedToCheckout,
 }: BagDrawerProps) {
   const prefersReducedMotion = useReducedMotion();
@@ -76,16 +73,13 @@ export function BagDrawer({
     Math.round((subtotal / FREE_CHARM_THRESHOLD) * 100)
   );
 
-  const starterCharm = PRODUCTS.find((p) => p.id === 'filipino-inspired-charms');
-  const starterTag = PRODUCTS.find((p) => p.id === 'personalized-leather-tag');
-
   return (
     <AnimatePresence>
       {open && (
         <motion.div
           role="dialog"
           aria-modal="true"
-          aria-label="Shopping bag"
+          aria-label="Shopping cart"
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
@@ -104,12 +98,12 @@ export function BagDrawer({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-[#13294B]/12 px-6 py-5">
               <h2 className="font-serif text-2xl font-normal text-[#13294B]">
-                Your Bag
+                Your Cart
               </h2>
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close shopping bag"
+                aria-label="Close shopping cart"
                 className="flex h-9 w-9 items-center justify-center text-[#13294B] hover:text-[#C98B5B]"
               >
                 <X className="h-5 w-5" strokeWidth={1.5} />
@@ -121,7 +115,7 @@ export function BagDrawer({
               {items.length === 0 ? (
                 <div className="py-14 text-center">
                   <p className="font-serif text-2xl font-normal text-[#13294B]">
-                    Your bag is currently empty.
+                    Your cart is currently empty.
                   </p>
                   <p className="mt-2 text-[14px] text-[#13294B]/65">
                     Bags start at ₱300 and personalized tags at ₱200. Create an
@@ -156,7 +150,7 @@ export function BagDrawer({
                     <div className="mb-3 border border-[#13294B]/15 bg-[#F3E4D0]/55 px-4 py-2.5 text-[12px] leading-relaxed text-[#13294B]/80">
                       {meetsMinSpend ? (
                         <>
-                          Your ₱{subtotal.toLocaleString('en-PH')} bag meets the
+                          Your ₱{subtotal.toLocaleString('en-PH')} cart meets the
                           ₱2,000 minimum spend!{' '}
                           <strong className="text-[#13294B]">
                             Create an account at checkout
@@ -202,11 +196,11 @@ export function BagDrawer({
                               Unlocked with your ₱1,000+ purchase. Select your
                               complimentary charm:
                             </p>
-                            <label htmlFor="bag-free-charm" className="sr-only">
+                            <label htmlFor="cart-free-charm" className="sr-only">
                               Select complimentary bag charm
                             </label>
                             <select
-                              id="bag-free-charm"
+                              id="cart-free-charm"
                               value={freeCharmChoice}
                               onChange={(e) => onChangeFreeCharm(e.target.value)}
                               className="mt-2 w-full border border-[#13294B]/20 bg-[#F9EEE0] px-2.5 py-1.5 text-[12px] font-medium text-[#13294B] focus:border-[#13294B] focus:outline-none"
@@ -330,55 +324,6 @@ export function BagDrawer({
                       </li>
                     ))}
                   </ul>
-
-                  {/* Optional Personal Touch Add-Ons */}
-                  {(starterTag || starterCharm) && (
-                    <div className="mt-6 border-t border-[#13294B]/10 pt-5">
-                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#C98B5B]">
-                        Add a Personal Touch
-                      </p>
-                      <div className="mt-3 space-y-2.5">
-                        {starterTag && (
-                          <div className="flex items-center justify-between border border-[#13294B]/12 px-3.5 py-2.5">
-                            <div>
-                              <p className="text-[13px] font-medium text-[#13294B]">
-                                {starterTag.name}
-                              </p>
-                              <p className="text-[12px] tabular-nums text-[#13294B]/65">
-                                ₱{starterTag.price}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => onQuickAddProduct(starterTag)}
-                              className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#13294B] underline underline-offset-4 hover:text-[#C98B5B]"
-                            >
-                              + Add
-                            </button>
-                          </div>
-                        )}
-                        {starterCharm && (
-                          <div className="flex items-center justify-between border border-[#13294B]/12 px-3.5 py-2.5">
-                            <div>
-                              <p className="text-[13px] font-medium text-[#13294B]">
-                                {starterCharm.name}
-                              </p>
-                              <p className="text-[12px] tabular-nums text-[#13294B]/65">
-                                ₱{starterCharm.price}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => onQuickAddProduct(starterCharm)}
-                              className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#13294B] underline underline-offset-4 hover:text-[#C98B5B]"
-                            >
-                              + Add
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </>
               )}
             </div>
@@ -413,8 +358,8 @@ export function BagDrawer({
                   </span>
                 </div>
                 <p className="mt-1.5 text-[12px] text-[#13294B]/55">
-                  Delivery fee (from ₱50 Manila · ₱150 Cebu/Davao · ₱200 CDO)
-                  computed at checkout.
+                  Delivery fee is calculated from your delivery address &amp;
+                  selected branch at checkout.
                 </p>
                 <div className="mt-5 flex flex-col gap-2.5">
                   <button

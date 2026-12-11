@@ -38,6 +38,8 @@ export interface BagProduct {
   story: string;
   supportsMonogram: boolean;
   variants?: string[];
+  releaseOrder: number;
+  popularityScore: number;
 }
 
 export const OFFICIAL_TAGLINE = 'Made to be carried your way.';
@@ -141,6 +143,8 @@ export const PRODUCTS: BagProduct[] = [
       'Marilag Pink',
       'Manila Blue',
     ],
+    releaseOrder: 7,
+    popularityScore: 91,
   },
   {
     id: 'filipino-inspired-charms',
@@ -164,6 +168,8 @@ export const PRODUCTS: BagProduct[] = [
       '02. Woven Palm Leaf Star Charm',
       '03. Artisanal Abaniko Tassel Charm',
     ],
+    releaseOrder: 12,
+    popularityScore: 68,
   },
   {
     id: 'liham-envelope-clutch',
@@ -182,6 +188,8 @@ export const PRODUCTS: BagProduct[] = [
       'Our most accessible everyday bag starting at ₱300—named after handwritten letters folded with care, pairing luminous Capiz shell tiles with hand-laced borders.',
     supportsMonogram: true,
     variants: ['Espresso Capiz', 'Leather Tan Lattice', 'Cream Solihiya'],
+    releaseOrder: 3,
+    popularityScore: 96,
   },
   {
     id: 'mayumi-tote-bag',
@@ -199,6 +207,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Soft-structured for daily commutes yet polished enough for meetings, finished with twin Capiz disc drops and a brass sun clasp.',
     supportsMonogram: true,
+    releaseOrder: 5,
+    popularityScore: 89,
   },
   {
     id: 'sampaguita-bucket-bag',
@@ -216,6 +226,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Crowned with twin antique-brass Sampaguita blossom tips on the drawstring cord—lightweight, roomy, and built for everyday errands.',
     supportsMonogram: true,
+    releaseOrder: 6,
+    popularityScore: 86,
   },
   {
     id: 'marilag-tote-bag',
@@ -233,6 +245,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Inspired by sunlit capiz windows of ancestral Filipino homes, framing luminous shell squares in gentle quilted comfort.',
     supportsMonogram: true,
+    releaseOrder: 13,
+    popularityScore: 88,
   },
   {
     id: 'sinag-saddle-crossbody',
@@ -250,6 +264,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Anchored by a custom-cast Philippine sunburst clasp with delicate moving disc charms, framed by hand-laced leather trim.',
     supportsMonogram: true,
+    releaseOrder: 8,
+    popularityScore: 76,
   },
   {
     id: 'habi-tote-bag',
@@ -268,6 +284,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Named after the Filipino word for weave, Habi unites airy solihiya cane with reinforced Midnight Navy leather corners built to stand tall on any desk.',
     supportsMonogram: true,
+    releaseOrder: 4,
+    popularityScore: 94,
   },
   {
     id: 'capiz-solihiya-tote',
@@ -285,6 +303,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Translucent Philippine Capiz shell tiles meet classic solihiya cane weaving, framed in warm Leather Tan with a detachable Capiz charm.',
     supportsMonogram: true,
+    releaseOrder: 11,
+    popularityScore: 79,
   },
   {
     id: 'diwata-solihiya-satchel',
@@ -302,6 +322,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Structured architectural lines soften through breathable rattan solihiya windows, finished with a detachable strap for hands-free ease.',
     supportsMonogram: true,
+    releaseOrder: 16,
+    popularityScore: 62,
   },
   {
     id: 'habi-satchel-bag',
@@ -320,6 +342,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Built for daily work routines with two buckled solihiya front pockets, hand-laced leather edges, and room for a 15-inch laptop.',
     supportsMonogram: true,
+    releaseOrder: 2,
+    popularityScore: 84,
   },
   {
     id: 'tala-structured-satchel',
@@ -339,6 +363,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Our signature centerpiece—named after the guiding morning star. Finished with hand-set star corner rivets, a custom Philippine sun turn-lock, and an embossed key bell.',
     supportsMonogram: true,
+    releaseOrder: 1,
+    popularityScore: 99,
   },
   {
     id: 'okir-leather-messenger',
@@ -356,6 +382,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Deeply embossed with flowing Okir-inspired botanical scrollwork on rich Leather Tan hide that develops a warm patina with every mile.',
     supportsMonogram: true,
+    releaseOrder: 9,
+    popularityScore: 73,
   },
   {
     id: 'ilokano-inabel-briefcase',
@@ -373,6 +401,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Padded 16-inch laptop protection wrapped in Midnight Navy leather and traditional northern Philippine geometric inabel weaving.',
     supportsMonogram: true,
+    releaseOrder: 14,
+    popularityScore: 64,
   },
   {
     id: 'okir-commuter-backpack',
@@ -390,6 +420,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Designed for daily movement with a dedicated laptop sleeve, breathable woven abaca front pocket, and contoured leather shoulder straps.',
     supportsMonogram: true,
+    releaseOrder: 10,
+    popularityScore: 66,
   },
   {
     id: 'bukidnon-abaca-duffel',
@@ -407,6 +439,8 @@ export const PRODUCTS: BagProduct[] = [
     story:
       'Woven from resilient Philippine abaca fiber and reinforced with saddle-stitched Leather Tan straps and a custom-embossed travel tag. Automatically qualifies for a complimentary bag charm.',
     supportsMonogram: true,
+    releaseOrder: 15,
+    popularityScore: 71,
   },
 ];
 

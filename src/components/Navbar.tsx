@@ -1,5 +1,15 @@
-import { useState } from 'react';
-import { Menu, Search, ShoppingBag, User, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  Menu,
+  Package,
+  PackageSearch,
+  Search,
+  Settings,
+  ShoppingBag,
+  User,
+  X,
+} from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 
 interface NavbarProps {
@@ -7,7 +17,10 @@ interface NavbarProps {
   accountName: string | null;
   onOpenSearch: () => void;
   onOpenBag: () => void;
-  onOpenAccount: () => void;
+  onOpenMyOrders: () => void;
+  onOpenAccountSettings: () => void;
+  onOpenAuth: () => void;
+  onOpenTrackOrder: () => void;
   onResetHome: () => void;
 }
 
@@ -16,11 +29,37 @@ export function Navbar({
   accountName,
   onOpenSearch,
   onOpenBag,
-  onOpenAccount,
+  onOpenMyOrders,
+  onOpenAccountSettings,
+  onOpenAuth,
+  onOpenTrackOrder,
   onResetHome,
 }: NavbarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [accountMenuOpen]);
 
   const navLinkClass =
     'text-[14px] font-normal tracking-[0.01em] text-[#13294B] hover:text-[#C98B5B] transition-colors whitespace-nowrap shrink-0 relative after:content-[""] after:absolute after:left-0 after:-bottom-1 after:h-[1px] after:w-0 after:bg-[#13294B] hover:after:w-full after:transition-all after:duration-200';
@@ -96,23 +135,140 @@ export function Navbar({
           >
             <Search className="h-[19px] w-[19px]" strokeWidth={1.5} />
           </button>
-          <button
-            type="button"
-            onClick={onOpenAccount}
-            aria-label={accountName ? `Account: ${accountName}` : 'Account or Sign In'}
-            className="flex h-10 items-center gap-1.5 px-1.5 text-[#13294B] transition-colors hover:text-[#C98B5B]"
-          >
-            <User className="h-[19px] w-[19px]" strokeWidth={1.5} />
-            {accountName && (
-              <span className="hidden max-w-[96px] truncate text-[12px] font-medium lg:inline">
-                {accountName.split(' ')[0]}
-              </span>
-            )}
-          </button>
+
+          {/* Person Icon + Profile / Guest Dropdown */}
+          <div ref={accountMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={accountMenuOpen}
+              aria-label={
+                accountName ? `Account Profile: ${accountName}` : 'Account or Track Order'
+              }
+              className="flex h-10 items-center gap-1 px-1.5 text-[#13294B] transition-colors hover:text-[#C98B5B]"
+            >
+              <User className="h-[19px] w-[19px]" strokeWidth={1.5} />
+              {accountName && (
+                <span className="hidden max-w-[96px] truncate text-[12px] font-medium lg:inline">
+                  {accountName.split(' ')[0]}
+                </span>
+              )}
+              <ChevronDown
+                className={`h-3.5 w-3.5 opacity-65 transition-transform duration-200 ${
+                  accountMenuOpen ? 'rotate-180' : ''
+                }`}
+                strokeWidth={1.6}
+              />
+            </button>
+
+            <AnimatePresence>
+              {accountMenuOpen && (
+                <motion.div
+                  role="menu"
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 0, y: 6, scale: 0.98 }
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: 4, scale: 0.98 }
+                  }
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute right-0 z-50 mt-2 w-56 border border-[#13294B]/18 bg-[#F9EEE0] py-1.5 shadow-[0_14px_32px_rgba(19,41,75,0.14)]"
+                >
+                  {accountName ? (
+                    <>
+                      <div className="border-b border-[#13294B]/10 px-4 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C98B5B]">
+                          Account Profile
+                        </p>
+                        <p className="truncate text-[13px] font-medium text-[#13294B]">
+                          {accountName}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          onOpenMyOrders();
+                        }}
+                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[13px] font-medium text-[#13294B] transition-colors hover:bg-[#F3E4D0]/65"
+                      >
+                        <Package
+                          className="h-4 w-4 text-[#C98B5B]"
+                          strokeWidth={1.6}
+                        />
+                        <span>My Orders</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          onOpenAccountSettings();
+                        }}
+                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[13px] font-medium text-[#13294B] transition-colors hover:bg-[#F3E4D0]/65"
+                      >
+                        <Settings
+                          className="h-4 w-4 text-[#C98B5B]"
+                          strokeWidth={1.6}
+                        />
+                        <span>Account Settings</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="border-b border-[#13294B]/10 px-4 py-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#C98B5B]">
+                          Account &amp; Orders
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          onOpenAuth();
+                        }}
+                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[13px] font-medium text-[#13294B] transition-colors hover:bg-[#F3E4D0]/65"
+                      >
+                        <User
+                          className="h-4 w-4 text-[#C98B5B]"
+                          strokeWidth={1.6}
+                        />
+                        <span>Sign In / Create Account</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          onOpenTrackOrder();
+                        }}
+                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[13px] font-medium text-[#13294B] transition-colors hover:bg-[#F3E4D0]/65"
+                      >
+                        <PackageSearch
+                          className="h-4 w-4 text-[#C98B5B]"
+                          strokeWidth={1.6}
+                        />
+                        <span>Track Order</span>
+                      </button>
+                    </>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           <button
             type="button"
             onClick={onOpenBag}
-            aria-label={`Shopping bag${bagCount > 0 ? `, ${bagCount} items` : ''}`}
+            aria-label={`Shopping cart${bagCount > 0 ? `, ${bagCount} items` : ''}`}
             className="relative flex h-10 w-9 sm:w-10 items-center justify-center text-[#13294B] transition-colors hover:text-[#C98B5B]"
           >
             <ShoppingBag className="h-[19px] w-[19px]" strokeWidth={1.5} />

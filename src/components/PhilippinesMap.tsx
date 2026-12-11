@@ -512,7 +512,7 @@ export function PhilippinesMap({
   return (
     <svg
       viewBox="0 0 340 484"
-      className="h-[360px] w-full max-w-[330px] select-none sm:h-[400px]"
+      className="h-[440px] w-full max-w-[400px] select-none sm:h-[510px] sm:max-w-[440px]"
       role="img"
       aria-label="Detailed map of Bag-ay Sa'yo boutiques in Manila, Cebu, Davao, and Cagayan de Oro"
     >

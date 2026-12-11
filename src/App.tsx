@@ -12,6 +12,7 @@ import { SearchOverlay } from './components/SearchOverlay';
 import { BagDrawer, BagItem } from './components/BagDrawer';
 import { CheckoutModal } from './components/CheckoutModal';
 import { AccountModal } from './components/AccountModal';
+import { TrackOrderModal } from './components/TrackOrderModal';
 import { BagProduct, CHARM_CHOICES, PRODUCTS } from './data/catalog';
 import { getCurrentUser, UserAccount } from './data/account';
 
@@ -22,15 +23,35 @@ export default function App() {
   const [bagOpen, setBagOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [accountInitialTab, setAccountInitialTab] = useState<
+    'ongoing' | 'settings'
+  >('ongoing');
+  const [trackOrderOpen, setTrackOrderOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() =>
     getCurrentUser()
   );
   const [bagItems, setBagItems] = useState<BagItem[]>([]);
   const [freeCharmChoice, setFreeCharmChoice] = useState<string>(CHARM_CHOICES[1]);
+  const [reviewsRevision, setReviewsRevision] = useState(0);
 
   const totalBagCount = bagItems.reduce((sum, item) => sum + item.quantity, 0);
 
-  const handleAddToBag = (
+  const handleRedirectToTagStudio = () => {
+    const studioTarget =
+      document.getElementById('custom-tag-studio') ??
+      document.getElementById('craft');
+    if (studioTarget) {
+      studioTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    window.setTimeout(() => {
+      const input = document.getElementById(
+        'craft-tag-input'
+      ) as HTMLInputElement | null;
+      input?.focus({ preventScroll: true });
+    }, 550);
+  };
+
+  const handleAddToCart = (
     product: BagProduct,
     monogram?: string,
     variant?: string
@@ -76,7 +97,19 @@ export default function App() {
         accountName={currentUser?.name ?? null}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenBag={() => setBagOpen(true)}
-        onOpenAccount={() => setAccountOpen(true)}
+        onOpenMyOrders={() => {
+          setAccountInitialTab('ongoing');
+          setAccountOpen(true);
+        }}
+        onOpenAccountSettings={() => {
+          setAccountInitialTab('settings');
+          setAccountOpen(true);
+        }}
+        onOpenAuth={() => {
+          setAccountInitialTab('ongoing');
+          setAccountOpen(true);
+        }}
+        onOpenTrackOrder={() => setTrackOrderOpen(true)}
         onResetHome={() => setHeroIndex(0)}
       />
       <main>
@@ -89,10 +122,15 @@ export default function App() {
         <SectionDivider />
 
         <CollectionSection
+          reviewsRevision={reviewsRevision}
           onSelectProduct={setSelectedProduct}
-          onQuickAdd={(product) =>
-            handleAddToBag(product, undefined, product.variants?.[0])
-          }
+          onQuickAdd={(product) => {
+            if (product.id === 'personalized-leather-tag') {
+              handleRedirectToTagStudio();
+              return;
+            }
+            handleAddToCart(product, undefined, product.variants?.[0]);
+          }}
         />
 
         <SectionDivider />
@@ -103,7 +141,7 @@ export default function App() {
 
         <CraftSection
           onAddCustomTag={(product, monogram, variant) =>
-            handleAddToBag(product, monogram, variant)
+            handleAddToCart(product, monogram, variant)
           }
         />
 
@@ -118,8 +156,16 @@ export default function App() {
 
       <ProductModal
         product={selectedProduct}
+        currentUser={currentUser}
         onClose={() => setSelectedProduct(null)}
-        onAddToBag={handleAddToBag}
+        onAddToCart={handleAddToCart}
+        onRedirectToTagStudio={handleRedirectToTagStudio}
+        onOpenAccount={() => {
+          setSelectedProduct(null);
+          setAccountInitialTab('ongoing');
+          setAccountOpen(true);
+        }}
+        onReviewSubmitted={() => setReviewsRevision((n) => n + 1)}
       />
       <SearchOverlay
         open={searchOpen}
@@ -135,9 +181,6 @@ export default function App() {
         onClose={() => setBagOpen(false)}
         onUpdateQty={handleUpdateQty}
         onRemoveItem={handleRemoveItem}
-        onQuickAddProduct={(product) =>
-          handleAddToBag(product, undefined, product.variants?.[0])
-        }
         onProceedToCheckout={() => {
           setBagOpen(false);
           setCheckoutOpen(true);
@@ -155,9 +198,14 @@ export default function App() {
       />
       <AccountModal
         open={accountOpen}
+        initialProfileTab={accountInitialTab}
         currentUser={currentUser}
         onUserChange={setCurrentUser}
         onClose={() => setAccountOpen(false)}
+      />
+      <TrackOrderModal
+        open={trackOrderOpen}
+        onClose={() => setTrackOrderOpen(false)}
       />
     </div>
   );

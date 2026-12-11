@@ -32,8 +32,10 @@ export function LocationsSection() {
               Visit us across the Philippines.
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-[#13294B]/75">
-              Manila shipping starts at ₱50, Cebu &amp; Davao at ₱150, and Cagayan
-              de Oro at ₱200—or pick up your order free at any physical branch.
+              Visit our physical boutiques in Manila, Cebu, Davao, and Cagayan
+              de Oro—or pick up your order free at any branch. Shipping is
+              calculated from your chosen branch and delivery address at
+              checkout.
             </p>
           </div>
 
@@ -77,10 +79,10 @@ export function LocationsSection() {
           />
         </motion.div>
 
-        {/* Interactive Archipelago Map + Google Maps Directions Cards */}
+        {/* Interactive Archipelago Map + Physical Branches */}
         <div className="mt-12 grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12">
-          {/* Left: Interactive Philippine Store Network Map */}
-          <div className="flex flex-col justify-between border border-[#13294B]/12 bg-[#F3E4D0]/65 p-6 sm:p-8 lg:col-span-5">
+          {/* Left: Full-Height Interactive Philippine Store Network Map */}
+          <div className="flex flex-col border border-[#13294B]/12 bg-[#F3E4D0]/65 p-6 sm:p-8 lg:col-span-5">
             <div className="flex items-center justify-between border-b border-[#13294B]/10 pb-4">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#C98B5B]">
@@ -90,46 +92,22 @@ export function LocationsSection() {
                   Manila · Cebu · Davao · CDO
                 </p>
               </div>
-              <span className="text-[12px] font-medium tabular-nums text-[#13294B]/65">
-                Pickup: ₱0
+              <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#13294B]/60">
+                Luzon · Visayas · Mindanao
               </span>
             </div>
 
-            {/* Detailed Cartographic Philippine Archipelago Map */}
-            <div className="relative my-5 flex items-center justify-center">
+            {/* Expanded Cartographic Philippine Archipelago Map filling panel */}
+            <div className="relative flex flex-1 items-center justify-center pt-5">
               <PhilippinesMap
                 stores={CITY_STORES}
                 activeId={activeId}
                 onSelect={setActiveId}
               />
             </div>
-
-            {/* Quick City Selector & Shipping Minimums */}
-            <div className="grid grid-cols-2 gap-2 border-t border-[#13294B]/10 pt-4">
-              {CITY_STORES.map((loc) => {
-                const selected = loc.id === activeId;
-                return (
-                  <button
-                    key={loc.id}
-                    type="button"
-                    onClick={() => setActiveId(loc.id)}
-                    className={`flex items-center justify-between border px-3 py-2 text-left text-[12px] transition-colors ${
-                      selected
-                        ? 'border-[#13294B] bg-[#13294B] text-[#F9EEE0]'
-                        : 'border-[#13294B]/18 text-[#13294B] hover:border-[#13294B]'
-                    }`}
-                  >
-                    <span className="font-medium truncate">{loc.city}</span>
-                    <span className="tabular-nums opacity-80">
-                      Min ₱{loc.hubRate}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
-          {/* Right: Branches & Google Maps Open Directions */}
+          {/* Right: Branches & Open Directions */}
           <div className="flex flex-col justify-between border border-[#13294B]/12 bg-[#F9EEE0] p-7 sm:p-9 lg:col-span-7">
             <AnimatePresence mode="wait">
               <motion.div
@@ -154,8 +132,8 @@ export function LocationsSection() {
                         : activeCity.branches[0].branchName}
                     </h3>
                   </div>
-                  <span className="text-[12.5px] font-medium tabular-nums text-[#13294B]/75">
-                    Min Shipping: ₱{activeCity.hubRate} · {activeCity.estimatedDays}
+                  <span className="text-[12.5px] font-medium text-[#13294B]/70">
+                    {activeCity.estimatedDays}
                   </span>
                 </div>
 
