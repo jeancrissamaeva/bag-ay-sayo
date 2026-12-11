@@ -1,0 +1,8 @@
+{
+  "name": "Remix Bag-ay Sa\u0027yo — Bags \u0026 Leather Goods",
+  "description": "Made to be carried your way. Carry what suits you. Filipino-inspired bags and leather goods crafted with local artisans, starting at ₱400.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
