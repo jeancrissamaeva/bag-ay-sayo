@@ -77,7 +77,7 @@ export function OurStorySection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            className="flex flex-col justify-between lg:col-span-5"
+            className="flex flex-col justify-center lg:col-span-5"
           >
             <div>
               <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#C98B5B]">
@@ -147,13 +147,16 @@ export function OurStorySection() {
                 </p>
               </div>
             </div>
+          </motion.div>
 
-            {/* Lookbook & Workshop Plate Switcher */}
-            <div className="mt-8 pt-2">
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#13294B]/55">
+          {/* Editorial Photography Frame (Tabs Above Photo, Click Photo to Enlarge) */}
+          <div className="flex flex-col lg:col-span-7">
+            {/* Lookbook & Workshop Plate Switcher (Above the Picture) */}
+            <div className="mb-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#C98B5B]">
                 Explore Our World
               </p>
-              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2.5">
+              <div className="mt-2.5 flex flex-wrap gap-x-6 gap-y-2.5">
                 {STORY_PLATES.map((item) => {
                   const isActive = item.id === activePlate;
                   return (
@@ -180,15 +183,12 @@ export function OurStorySection() {
                 })}
               </div>
             </div>
-          </motion.div>
 
-          {/* Editorial Photography Frame (Click to Enlarge) */}
-          <div className="flex flex-col lg:col-span-7">
             <button
               type="button"
               onClick={() => setLightboxOpen(true)}
               aria-label={`Enlarge photo: ${plate.label}`}
-              className="group relative aspect-[16/10] w-full overflow-hidden border border-[#13294B]/10 bg-[#F9EEE0] text-left focus-visible:rounded-sm lg:h-full"
+              className="group relative aspect-[16/10] w-full flex-1 overflow-hidden border border-[#13294B]/10 bg-[#F9EEE0] text-left focus-visible:rounded-sm"
             >
               <AnimatePresence mode="wait">
                 <motion.img
