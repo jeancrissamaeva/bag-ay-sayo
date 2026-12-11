@@ -242,17 +242,35 @@ export function BagDrawer({
                   <ul className="divide-y divide-[#13294B]/10">
                     {items.map((item) => (
                       <li key={item.key} className="flex gap-4 py-5 first:pt-0">
-                        <div className="h-20 w-24 shrink-0 overflow-hidden border border-[#13294B]/10 bg-[#F9EEE0]">
-                          <img
-                            src={item.product.image}
-                            alt={item.product.imageAlt}
-                            referrerPolicy="no-referrer"
-                            className={`h-full w-full ${
-                              item.product.isCutout
-                                ? 'object-contain p-1.5'
-                                : 'object-cover'
-                            }`}
-                          />
+                        <div className="relative h-20 w-24 shrink-0 overflow-hidden border border-[#13294B]/10 bg-[#F9EEE0]">
+                          {item.product.showFullFrame ? (
+                            <>
+                              <img
+                                src={item.product.image}
+                                alt=""
+                                aria-hidden="true"
+                                referrerPolicy="no-referrer"
+                                className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-sm brightness-95"
+                              />
+                              <img
+                                src={item.product.image}
+                                alt={item.product.imageAlt}
+                                referrerPolicy="no-referrer"
+                                className="relative z-10 mx-auto h-full w-auto max-w-full object-contain"
+                              />
+                            </>
+                          ) : (
+                            <img
+                              src={item.product.image}
+                              alt={item.product.imageAlt}
+                              referrerPolicy="no-referrer"
+                              className={`h-full w-full ${
+                                item.product.isCutout
+                                  ? 'object-contain p-1.5'
+                                  : `object-cover ${item.product.imagePosition ?? 'object-center'}`
+                              }`}
+                            />
+                          )}
                         </div>
                         <div className="flex flex-1 flex-col justify-between">
                           <div className="flex items-start justify-between gap-2">

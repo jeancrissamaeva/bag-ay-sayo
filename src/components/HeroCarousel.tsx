@@ -129,12 +129,32 @@ export function HeroCarousel({
                     aria-label={`Inspect ${currentSlide.productTitle}`}
                     className="group relative block aspect-[16/10] w-full overflow-hidden border border-[#13294B]/12 bg-[#F3E4D0] shadow-[0_22px_44px_rgba(19,41,75,0.11)] focus-visible:rounded-sm"
                   >
-                    <img
-                      src={currentSlide.image}
-                      alt={currentSlide.imageAlt}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                    />
+                    {currentSlide.showFullFrame ? (
+                      <>
+                        <img
+                          src={currentSlide.image}
+                          alt=""
+                          aria-hidden="true"
+                          referrerPolicy="no-referrer"
+                          className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-2xl brightness-95 saturate-110"
+                        />
+                        <img
+                          src={currentSlide.image}
+                          alt={currentSlide.imageAlt}
+                          referrerPolicy="no-referrer"
+                          className="relative z-10 mx-auto h-full w-auto max-w-full object-contain transition-transform duration-700 ease-out [mask-image:linear-gradient(to_right,transparent,black_9%,black_91%,transparent)] group-hover:scale-[1.03]"
+                        />
+                      </>
+                    ) : (
+                      <img
+                        src={currentSlide.image}
+                        alt={currentSlide.imageAlt}
+                        referrerPolicy="no-referrer"
+                        className={`h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] ${
+                          currentSlide.imagePosition ?? 'object-center'
+                        }`}
+                      />
+                    )}
                   </button>
 
                   <div className="mt-3 flex items-center justify-between gap-4 text-[12px] text-[#13294B]/75">
@@ -170,12 +190,32 @@ export function HeroCarousel({
                           : 'border-[#13294B]/12 opacity-60 hover:opacity-95'
                       }`}
                     >
-                      <img
-                        src={slide.image}
-                        alt={slide.productTitle}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
+                      {slide.showFullFrame ? (
+                        <>
+                          <img
+                            src={slide.image}
+                            alt=""
+                            aria-hidden="true"
+                            referrerPolicy="no-referrer"
+                            className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-md brightness-95"
+                          />
+                          <img
+                            src={slide.image}
+                            alt={slide.productTitle}
+                            referrerPolicy="no-referrer"
+                            className="relative z-10 mx-auto h-full w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                          />
+                        </>
+                      ) : (
+                        <img
+                          src={slide.image}
+                          alt={slide.productTitle}
+                          referrerPolicy="no-referrer"
+                          className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+                            slide.imagePosition ?? 'object-center'
+                          }`}
+                        />
+                      )}
                     </button>
                   );
                 })}

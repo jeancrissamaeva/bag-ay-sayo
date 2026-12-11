@@ -110,17 +110,35 @@ export function SearchOverlay({
                         }}
                         className="group flex flex-col text-left"
                       >
-                        <div className="aspect-[4/3] w-full overflow-hidden border border-[#13294B]/10 bg-[#F9EEE0]">
-                          <img
-                            src={product.image}
-                            alt={product.imageAlt}
-                            referrerPolicy="no-referrer"
-                            className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.04] ${
-                              product.isCutout
-                                ? 'object-contain p-3'
-                                : 'object-cover'
-                            }`}
-                          />
+                        <div className="relative aspect-[4/3] w-full overflow-hidden border border-[#13294B]/10 bg-[#F9EEE0]">
+                          {product.showFullFrame ? (
+                            <>
+                              <img
+                                src={product.image}
+                                alt=""
+                                aria-hidden="true"
+                                referrerPolicy="no-referrer"
+                                className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-md brightness-95"
+                              />
+                              <img
+                                src={product.image}
+                                alt={product.imageAlt}
+                                referrerPolicy="no-referrer"
+                                className="relative z-10 mx-auto h-full w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]"
+                              />
+                            </>
+                          ) : (
+                            <img
+                              src={product.image}
+                              alt={product.imageAlt}
+                              referrerPolicy="no-referrer"
+                              className={`h-full w-full transition-transform duration-300 group-hover:scale-[1.04] ${
+                                product.isCutout
+                                  ? 'object-contain p-3'
+                                  : `object-cover ${product.imagePosition ?? 'object-center'}`
+                              }`}
+                            />
+                          )}
                         </div>
                         <p className="mt-2 font-serif text-lg font-normal text-[#13294B] group-hover:text-[#C98B5B]">
                           {product.name}

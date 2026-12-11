@@ -10,10 +10,10 @@ const CRAFT_GALLERY = [
   {
     id: 'tags',
     label: 'Personalized Tags (₱200)',
-    image: './assets/aistudio/Personalized_Bag_Tags_6abd0118.jpeg',
-    alt: 'Personalized leather luggage tags in Tan, Olive, Midnight Navy, Sand, and Oxblood with blind-debossed names',
+    image: './assets/aistudio/image_9ba55530.png',
+    alt: 'Personalized leather luggage tags in Tan, Olive, Midnight Navy, Sand, and Oxblood with blind-debossed names and antique brass buckle straps',
     caption:
-      'Custom blind-debossed full-grain leather bag tags at ₱200—available in 12 signature hide colors (including Pink & Blue), 6 emblem options, and 5 lettering styles.',
+      'Custom blind-debossed full-grain leather bag tags at ₱200—available in 12 signature hide colors (including Pink & Blue), 6 emblem options (or No Design), and 5 lettering styles.',
   },
   {
     id: 'charms',
@@ -42,18 +42,102 @@ const CRAFT_GALLERY = [
 ] as const;
 
 const TAG_TONES = [
-  { id: 'Leather Tan', bg: '#B97445', text: '#3A1E0E', border: '#9E5D33' },
-  { id: 'Midnight Navy', bg: '#1D2F4C', text: '#F2B134', border: '#13294B' },
-  { id: 'Banaue Olive', bg: '#575D3A', text: '#E7E4D0', border: '#43482B' },
-  { id: 'Warm Sand', bg: '#B9A68E', text: '#3F3428', border: '#9C8A73' },
-  { id: 'Oxblood', bg: '#632E24', text: '#E8C9BE', border: '#4C2119' },
-  { id: 'Tablea Espresso', bg: '#3B261D', text: '#DFC5AE', border: '#291913' },
-  { id: 'Capiz Ivory', bg: '#DFD5C5', text: '#13294B', border: '#BEB29F' },
-  { id: 'Sulu Teal', bg: '#234E52', text: '#E6D6B8', border: '#19393C' },
-  { id: 'Saffron Ochre', bg: '#C68B2C', text: '#2E1E07', border: '#9F6E1F' },
-  { id: 'Kamagong Black', bg: '#2B2D30', text: '#E4C27A', border: '#1B1C1E' },
-  { id: 'Marilag Pink', bg: '#D89AA2', text: '#4A1E26', border: '#B97881' },
-  { id: 'Manila Blue', bg: '#3B6E9C', text: '#F9EEE0', border: '#2A5278' },
+  {
+    id: 'Leather Tan',
+    bg: '#B46838',
+    text: '#582B11',
+    border: '#7E421D',
+    stitch: '#D69A70',
+    debossHighlight: 'rgba(255, 224, 195, 0.28)',
+  },
+  {
+    id: 'Midnight Navy',
+    bg: '#24344D',
+    text: '#0F1827',
+    border: '#142033',
+    stitch: '#4D658A',
+    debossHighlight: 'rgba(145, 175, 218, 0.22)',
+  },
+  {
+    id: 'Banaue Olive',
+    bg: '#5B6135',
+    text: '#292D13',
+    border: '#3E4322',
+    stitch: '#848B59',
+    debossHighlight: 'rgba(218, 224, 175, 0.22)',
+  },
+  {
+    id: 'Warm Sand',
+    bg: '#B8A48D',
+    text: '#5C4B38',
+    border: '#8E7B64',
+    stitch: '#D7C7B4',
+    debossHighlight: 'rgba(255, 250, 240, 0.36)',
+  },
+  {
+    id: 'Oxblood',
+    bg: '#662F28',
+    text: '#2E100C',
+    border: '#441B15',
+    stitch: '#91544B',
+    debossHighlight: 'rgba(225, 170, 160, 0.22)',
+  },
+  {
+    id: 'Tablea Espresso',
+    bg: '#3B261D',
+    text: '#1C0F0A',
+    border: '#24150F',
+    stitch: '#66483A',
+    debossHighlight: 'rgba(210, 175, 150, 0.2)',
+  },
+  {
+    id: 'Capiz Ivory',
+    bg: '#DFD5C5',
+    text: '#6A5E4D',
+    border: '#B8AC99',
+    stitch: '#F5EFE5',
+    debossHighlight: 'rgba(255, 255, 255, 0.55)',
+  },
+  {
+    id: 'Sulu Teal',
+    bg: '#234E52',
+    text: '#10292C',
+    border: '#163538',
+    stitch: '#487B80',
+    debossHighlight: 'rgba(165, 215, 218, 0.22)',
+  },
+  {
+    id: 'Saffron Ochre',
+    bg: '#C68B2C',
+    text: '#5B3A08',
+    border: '#936418',
+    stitch: '#E2B05E',
+    debossHighlight: 'rgba(255, 236, 190, 0.3)',
+  },
+  {
+    id: 'Kamagong Black',
+    bg: '#2B2D30',
+    text: '#111214',
+    border: '#191A1C',
+    stitch: '#56595F',
+    debossHighlight: 'rgba(180, 185, 195, 0.18)',
+  },
+  {
+    id: 'Marilag Pink',
+    bg: '#D89AA2',
+    text: '#6E353E',
+    border: '#AF7079',
+    stitch: '#ECC0C6',
+    debossHighlight: 'rgba(255, 235, 238, 0.42)',
+  },
+  {
+    id: 'Manila Blue',
+    bg: '#3B6E9C',
+    text: '#173450',
+    border: '#274E72',
+    stitch: '#6B99C2',
+    debossHighlight: 'rgba(205, 228, 250, 0.25)',
+  },
 ] as const;
 
 const TAG_ICONS = [
@@ -149,13 +233,15 @@ function TagEmblemSvg({
   }
   if (icon === 'initial') {
     return (
-      <div
+      <span
         style={{ fontFamily }}
-        className="flex h-10 w-10 items-center justify-center rounded-full border border-current/55 text-[21px] font-semibold leading-none"
+        className={`block font-normal leading-none select-none ${
+          inButton ? 'text-[22px]' : 'text-[46px]'
+        }`}
         aria-hidden="true"
       >
         {initialChar}
-      </div>
+      </span>
     );
   }
   if (icon === 'sun') {
@@ -266,8 +352,8 @@ export function CraftSection({ onAddCustomTag }: CraftSectionProps) {
   const [activeGalleryId, setActiveGalleryId] =
     useState<(typeof CRAFT_GALLERY)[number]['id']>('tags');
   const [tagName, setTagName] = useState('MELISSA');
-  const [tagTone, setTagTone] = useState<(typeof TAG_TONES)[number]>(TAG_TONES[1]);
-  const [tagIcon, setTagIcon] = useState<(typeof TAG_ICONS)[number]>(TAG_ICONS[0]);
+  const [tagTone, setTagTone] = useState<(typeof TAG_TONES)[number]>(TAG_TONES[0]);
+  const [tagIcon, setTagIcon] = useState<(typeof TAG_ICONS)[number]>(TAG_ICONS[5]);
   const [tagFont, setTagFont] = useState<(typeof TAG_FONTS)[number]>(TAG_FONTS[0]);
   const prefersReducedMotion = useReducedMotion();
 
@@ -372,8 +458,8 @@ export function CraftSection({ onAddCustomTag }: CraftSectionProps) {
                 characters).
               </p>
 
-              {/* Animated Live Leather Tag Preview */}
-              <div className="my-6 flex items-center justify-center bg-[#F3E4D0]/55 py-5">
+              {/* Animated Live Leather Tag Preview matching Reference Leatherwork */}
+              <div className="my-5 flex items-center justify-center bg-[#F3E4D0]/55 py-6">
                 <motion.div
                   key={`${tagTone.id}-${tagIcon.id}-${tagFont.id}`}
                   initial={
@@ -381,48 +467,105 @@ export function CraftSection({ onAddCustomTag }: CraftSectionProps) {
                   }
                   animate={{ rotate: 0, scale: 1 }}
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex flex-col items-center"
+                  className="relative flex flex-col items-center drop-shadow-[0_18px_24px_rgba(19,41,75,0.2)]"
                 >
-                  <div
-                    style={{ backgroundColor: tagTone.bg }}
-                    className="h-9 w-3.5 rounded-t-full border-x border-t border-black/15 transition-colors duration-300"
-                  />
+                  {/* Top Buckle Strap Assembly */}
+                  <div className="relative z-20 -mb-6 flex flex-col items-center">
+                    {/* Upper Leather Loop & Antique Brass Buckle */}
+                    <div
+                      style={{
+                        backgroundColor: tagTone.bg,
+                        borderColor: tagTone.border,
+                      }}
+                      className="relative flex h-8 w-7 items-start justify-center rounded-t-full border-x border-t pt-1.5 shadow-sm transition-colors duration-300"
+                    >
+                      <span
+                        style={{ borderColor: tagTone.stitch }}
+                        className="pointer-events-none absolute inset-[2px] rounded-t-full border border-dashed opacity-70"
+                      />
+                      {/* Antique Brass Buckle */}
+                      <div className="relative z-10 flex h-5 w-8 items-center justify-center rounded-[5px] border-[2.5px] border-[#9F813E] bg-transparent shadow-[0_1px_2px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,235,175,0.45)]">
+                        <span className="h-3.5 w-[2px] rounded-full bg-[#B99A54]" />
+                      </div>
+                    </div>
+
+                    {/* Pointed Stitched Strap Keeper Tip */}
+                    <div
+                      style={{
+                        backgroundColor: tagTone.bg,
+                        borderColor: tagTone.border,
+                        clipPath:
+                          'polygon(0 0, 100% 0, 100% 74%, 50% 100%, 0 74%)',
+                      }}
+                      className="relative -mt-1 h-9 w-6 border-x shadow-md transition-colors duration-300"
+                    >
+                      <span
+                        style={{ borderColor: tagTone.stitch }}
+                        className="pointer-events-none absolute inset-x-[3px] top-0 bottom-2 border-x border-dashed opacity-75"
+                      />
+                      <span
+                        style={{ backgroundColor: tagTone.stitch }}
+                        className="pointer-events-none absolute bottom-1.5 left-1/2 h-1.5 w-[1.5px] -translate-x-1/2 opacity-75"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Arched Domed Leather Tag Body (Rounded Arch Top + Crisp Square Bottom Corners) */}
                   <div
                     style={{
                       backgroundColor: tagTone.bg,
                       color: tagTone.text,
                       borderColor: tagTone.border,
+                      backgroundImage:
+                        'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 0), radial-gradient(rgba(0,0,0,0.08) 1px, transparent 0)',
+                      backgroundSize: '6px 6px',
+                      backgroundPosition: '0 0, 3px 3px',
                     }}
-                    className={`relative flex h-44 w-36 flex-col items-center rounded-b-xl rounded-t-md border px-3 py-4 shadow-[0_14px_24px_rgba(19,41,75,0.16)] transition-colors duration-300 ${
-                      tagIcon.id === 'none' ? 'justify-between pb-14' : 'justify-between'
-                    }`}
+                    className="relative z-10 flex h-[204px] w-[164px] flex-col items-center rounded-t-[82px] rounded-b-[6px] border px-4 pb-6 pt-9 shadow-[inset_0_1px_2px_rgba(255,255,255,0.22),inset_0_-3px_6px_rgba(0,0,0,0.25)] transition-colors duration-300"
                   >
-                    {/* Brass Rivet */}
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#D8B26E] shadow-inner" />
-
-                    {/* Selected Emblem (omitted when No Design is selected) */}
-                    {tagIcon.id !== 'none' && (
-                      <TagEmblemSvg
-                        icon={tagIcon.id}
-                        initialChar={firstLetter}
-                        fontFamily={tagFont.fontFamily}
-                      />
-                    )}
-
-                    {/* Selected Font & Name (supports up to 25 chars cleanly) */}
+                    {/* Inset Tonal Perimeter Saddle-Stitching */}
                     <span
+                      style={{ borderColor: tagTone.stitch }}
+                      className="pointer-events-none absolute inset-[6px] rounded-t-[76px] rounded-b-[3px] border border-dashed opacity-75"
+                    />
+
+                    {/* Recessed Horizontal Strap Keeper Slot */}
+                    <div
+                      style={{ borderColor: tagTone.stitch }}
+                      className="absolute top-[22px] h-[6px] w-10 rounded-full border-b bg-black/45 shadow-[inset_0_1px_2px_rgba(0,0,0,0.7)]"
+                    />
+
+                    {/* Centered Blind-Debossed Emblem + Name Area */}
+                    <div
                       style={{
-                        fontFamily: tagFont.fontFamily,
-                        letterSpacing: tagFont.letterSpacing,
-                        textTransform: tagFont.textTransform,
-                        fontSize: isCompactName
-                          ? tagFont.compactSize
-                          : tagFont.fontSize,
+                        textShadow: `0 1px 0 ${tagTone.debossHighlight}, 0 -0.7px 0.8px rgba(0,0,0,0.42)`,
                       }}
-                      className="w-full break-words text-center font-medium leading-tight line-clamp-2"
+                      className="relative z-10 flex flex-1 flex-col items-center justify-center gap-1.5 pt-2 text-center"
                     >
-                      {displayLabel}
-                    </span>
+                      {tagIcon.id !== 'none' && (
+                        <div className="flex items-center justify-center">
+                          <TagEmblemSvg
+                            icon={tagIcon.id}
+                            initialChar={firstLetter}
+                            fontFamily={tagFont.fontFamily}
+                          />
+                        </div>
+                      )}
+
+                      <span
+                        style={{
+                          fontFamily: tagFont.fontFamily,
+                          letterSpacing: tagFont.letterSpacing,
+                          textTransform: tagFont.textTransform,
+                          fontSize: isCompactName
+                            ? tagFont.compactSize
+                            : tagFont.fontSize,
+                        }}
+                        className="w-full break-words text-center font-medium leading-tight line-clamp-2"
+                      >
+                        {displayLabel}
+                      </span>
+                    </div>
                   </div>
                 </motion.div>
               </div>

@@ -32,7 +32,7 @@ export function ContactFooter() {
                 Contact
               </p>
               <h2 className="mt-2 font-serif text-4xl font-normal text-[#13294B] sm:text-5xl">
-                Let&apos;s make it bagay.
+                Let&apos;s make it bagay sa&apos;yo.
               </h2>
               <p className="mt-4 max-w-md text-[15px] leading-relaxed text-[#13294B]/75">
                 Have a question or a special request? We&apos;d love to help you

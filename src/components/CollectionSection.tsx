@@ -146,16 +146,34 @@ export function CollectionSection({
                 aria-label={`View ${product.name}`}
                 className="relative aspect-[4/3] w-full overflow-hidden border border-[#13294B]/10 bg-[#F9EEE0] text-left transition-shadow duration-300 group-hover:shadow-[0_14px_28px_rgba(19,41,75,0.08)] focus-visible:rounded-sm"
               >
-                <img
-                  src={product.image}
-                  alt={product.imageAlt}
-                  referrerPolicy="no-referrer"
-                  className={`h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.05] ${
-                    product.isCutout
-                      ? 'object-contain p-4 drop-shadow-[0_14px_18px_rgba(19,41,75,0.1)]'
-                      : 'object-cover'
-                  }`}
-                />
+                {product.showFullFrame ? (
+                  <>
+                    <img
+                      src={product.image}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-xl brightness-95 saturate-110"
+                    />
+                    <img
+                      src={product.image}
+                      alt={product.imageAlt}
+                      referrerPolicy="no-referrer"
+                      className="relative z-10 mx-auto h-full w-auto max-w-full object-contain transition-transform duration-500 ease-out [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)] group-hover:scale-[1.04]"
+                    />
+                  </>
+                ) : (
+                  <img
+                    src={product.image}
+                    alt={product.imageAlt}
+                    referrerPolicy="no-referrer"
+                    className={`h-full w-full transition-transform duration-500 ease-out group-hover:scale-[1.05] ${
+                      product.isCutout
+                        ? 'object-contain p-4 drop-shadow-[0_14px_18px_rgba(19,41,75,0.1)]'
+                        : `object-cover ${product.imagePosition ?? 'object-center'}`
+                    }`}
+                  />
+                )}
               </button>
 
               {/* Understated Editorial Label & Actions */}

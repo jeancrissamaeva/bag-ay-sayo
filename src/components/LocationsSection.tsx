@@ -26,7 +26,7 @@ export function LocationsSection() {
         >
           <div className="max-w-2xl">
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#C98B5B]">
-              Physical Boutiques &amp; Google Map Directions
+              Physical Boutiques
             </p>
             <h2 className="mt-2 font-serif text-4xl font-normal tracking-[-0.01em] text-[#13294B] sm:text-5xl">
               Visit us across the Philippines.
@@ -226,11 +226,7 @@ export function LocationsSection() {
               </motion.div>
             </AnimatePresence>
 
-            <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#13294B]/10 pt-5 text-[13px] text-[#13294B]/70">
-              <span>
-                Google Maps directions open directly in a new tab for turn-by-turn
-                navigation.
-              </span>
+            <div className="mt-7 flex items-center justify-end border-t border-[#13294B]/10 pt-5 text-[13px] text-[#13294B]/70">
               <span className="font-medium text-[#13294B]">
                 Free Pickup at All 6 Branches
               </span>

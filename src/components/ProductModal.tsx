@@ -82,17 +82,35 @@ export function ProductModal({
             </button>
 
             {/* Left Product Photograph */}
-            <div className="flex items-center justify-center border-b border-[#13294B]/10 bg-[#F9EEE0] md:col-span-6 md:border-b-0 md:border-r">
-              <img
-                src={product.image}
-                alt={product.imageAlt}
-                referrerPolicy="no-referrer"
-                className={`h-full max-h-[460px] w-full ${
-                  product.isCutout
-                    ? 'object-contain p-8 drop-shadow-[0_18px_22px_rgba(19,41,75,0.12)]'
-                    : 'object-cover'
-                }`}
-              />
+            <div className="relative flex items-center justify-center overflow-hidden border-b border-[#13294B]/10 bg-[#F9EEE0] md:col-span-6 md:border-b-0 md:border-r">
+              {product.showFullFrame ? (
+                <>
+                  <img
+                    src={product.image}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    className="absolute inset-0 h-full w-full scale-110 object-cover object-center blur-xl brightness-95"
+                  />
+                  <img
+                    src={product.image}
+                    alt={product.imageAlt}
+                    referrerPolicy="no-referrer"
+                    className="relative z-10 h-full max-h-[460px] w-full object-contain"
+                  />
+                </>
+              ) : (
+                <img
+                  src={product.image}
+                  alt={product.imageAlt}
+                  referrerPolicy="no-referrer"
+                  className={`h-full max-h-[460px] w-full ${
+                    product.isCutout
+                      ? 'object-contain p-8 drop-shadow-[0_18px_22px_rgba(19,41,75,0.12)]'
+                      : `object-cover ${product.imagePosition ?? 'object-center'}`
+                  }`}
+                />
+              )}
             </div>
 
             {/* Right Product Details & Personalization */}

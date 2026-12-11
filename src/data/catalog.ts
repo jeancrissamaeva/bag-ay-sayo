@@ -6,6 +6,8 @@ export interface HeroSlide {
   secondaryLine?: string;
   image: string;
   imageAlt: string;
+  imagePosition?: string;
+  showFullFrame?: boolean;
   isCutout?: boolean;
   linkedProductId: string;
 }
@@ -27,6 +29,8 @@ export interface BagProduct {
   price: number;
   image: string;
   imageAlt: string;
+  imagePosition?: string;
+  showFullFrame?: boolean;
   isCutout?: boolean;
   materials: string;
   dimensions: string;
@@ -90,7 +94,7 @@ export const HERO_SLIDES: HeroSlide[] = [
     productTitle: 'Marilag Tote Bag',
     description: 'Quilted rose-blush leather inspired by sunlit ancestral Capiz shell windows.',
     secondaryLine: 'Carry what suits you.',
-    image: './assets/aistudio/Marilag_Tote_Bag_50d8bdff.jpeg',
+    image: './assets/aistudio/Marilag_Tote_Bag_2b39326e.jpeg',
     imageAlt:
       'Marilag Tote Bag in soft rose leather with quilted sides, luminous Capiz shell windowpanes, and cascading shell charm',
     isCutout: false,
@@ -220,7 +224,7 @@ export const PRODUCTS: BagProduct[] = [
     category: ['everyday', 'womens'],
     categoryLabel: 'Totes · Quilted Hide & Capiz',
     price: 520,
-    image: './assets/aistudio/Marilag_Tote_Bag_50d8bdff.jpeg',
+    image: './assets/aistudio/Marilag_Tote_Bag_2b39326e.jpeg',
     imageAlt:
       'Marilag Tote Bag in soft rose leather with quilted sides, luminous Capiz shell windowpanes, and cascading shell charm',
     materials: 'Quilted pebble leather, natural Capiz windowpane lattice, brass hardware',
