@@ -469,43 +469,52 @@ export function CraftSection({ onAddCustomTag }: CraftSectionProps) {
                   transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                   className="relative flex flex-col items-center drop-shadow-[0_18px_24px_rgba(19,41,75,0.2)]"
                 >
-                  {/* Top Buckle Strap Assembly */}
-                  <div className="relative z-20 -mb-6 flex flex-col items-center">
-                    {/* Upper Leather Loop & Antique Brass Buckle */}
+                  {/* Tall Buckled Leather Handle Strap Assembly */}
+                  <div className="relative z-20 -mb-[26px] flex flex-col items-center">
+                    {/* Upper Arched Leather Loop */}
                     <div
                       style={{
                         backgroundColor: tagTone.bg,
                         borderColor: tagTone.border,
                       }}
-                      className="relative flex h-8 w-7 items-start justify-center rounded-t-full border-x border-t pt-1.5 shadow-sm transition-colors duration-300"
+                      className="relative flex h-[48px] w-[26px] flex-col items-center justify-start rounded-t-full border-x border-t pt-2 shadow-sm transition-colors duration-300"
                     >
+                      {/* Perimeter strap saddle-stitching */}
                       <span
                         style={{ borderColor: tagTone.stitch }}
-                        className="pointer-events-none absolute inset-[2px] rounded-t-full border border-dashed opacity-70"
+                        className="pointer-events-none absolute inset-[3px] bottom-0 rounded-t-full border-x border-t border-dashed opacity-75"
                       />
-                      {/* Antique Brass Buckle */}
-                      <div className="relative z-10 flex h-5 w-8 items-center justify-center rounded-[5px] border-[2.5px] border-[#9F813E] bg-transparent shadow-[0_1px_2px_rgba(0,0,0,0.45),inset_0_1px_1px_rgba(255,235,175,0.45)]">
-                        <span className="h-3.5 w-[2px] rounded-full bg-[#B99A54]" />
-                      </div>
+                      {/* Subtle folded leather loop opening shadow */}
+                      <span className="h-5 w-2 rounded-full bg-black/25 shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]" />
                     </div>
 
-                    {/* Pointed Stitched Strap Keeper Tip */}
+                    {/* Antique Brass Buckle */}
+                    <div className="relative z-30 -mt-3 flex h-[22px] w-[34px] items-center justify-center rounded-[6px] border-[3px] border-[#9F813E] bg-[#13294B]/10 shadow-[0_2px_4px_rgba(0,0,0,0.4),inset_0_1px_1px_rgba(255,235,175,0.5)]">
+                      {/* Center leather tongue passing under brass bar */}
+                      <span
+                        style={{ backgroundColor: tagTone.bg }}
+                        className="h-full w-[16px] transition-colors duration-300"
+                      />
+                      <span className="absolute h-4 w-[2.5px] rounded-full bg-[#C4A55D] shadow-sm" />
+                    </div>
+
+                    {/* Elongated Stitched Neck & Pointed Strap Keeper Tip */}
                     <div
                       style={{
                         backgroundColor: tagTone.bg,
                         borderColor: tagTone.border,
                         clipPath:
-                          'polygon(0 0, 100% 0, 100% 74%, 50% 100%, 0 74%)',
+                          'polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%)',
                       }}
-                      className="relative -mt-1 h-9 w-6 border-x shadow-md transition-colors duration-300"
+                      className="relative z-20 -mt-1.5 h-[58px] w-[24px] border-x shadow-md transition-colors duration-300"
                     >
                       <span
                         style={{ borderColor: tagTone.stitch }}
-                        className="pointer-events-none absolute inset-x-[3px] top-0 bottom-2 border-x border-dashed opacity-75"
+                        className="pointer-events-none absolute inset-x-[3px] top-0 bottom-3 border-x border-dashed opacity-75"
                       />
                       <span
                         style={{ backgroundColor: tagTone.stitch }}
-                        className="pointer-events-none absolute bottom-1.5 left-1/2 h-1.5 w-[1.5px] -translate-x-1/2 opacity-75"
+                        className="pointer-events-none absolute bottom-1.5 left-1/2 h-2 w-[1.5px] -translate-x-1/2 opacity-75"
                       />
                     </div>
                   </div>

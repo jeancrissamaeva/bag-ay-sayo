@@ -153,10 +153,7 @@ export function OurStorySection() {
           <div className="flex flex-col lg:col-span-7">
             {/* Lookbook & Workshop Plate Switcher (Above the Picture) */}
             <div className="mb-4">
-              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#C98B5B]">
-                Explore Our World
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-x-6 gap-y-2.5">
+              <div className="flex flex-wrap gap-x-6 gap-y-2.5">
                 {STORY_PLATES.map((item) => {
                   const isActive = item.id === activePlate;
                   return (
@@ -261,7 +258,7 @@ export function OurStorySection() {
               <div className="flex items-center justify-between border-b border-[#13294B]/12 px-5 py-3.5 sm:px-7">
                 <div>
                   <p className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-[#C98B5B]">
-                    Explore Our World
+                    Our Story
                   </p>
                   <h3 className="font-serif text-xl font-normal text-[#13294B] sm:text-2xl">
                     {plate.label}
